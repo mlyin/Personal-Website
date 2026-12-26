@@ -66,8 +66,8 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
       { time: 119.02, label: '1:59', title: 'V. Micro-Phases & Maxⁿ' },
       { time: 159.62, label: '2:40', title: 'VI. Rust × PyTorch' }
     ],
-    pdfUrl: '/media/splendor-gto/Splendor_4P_GTO_Solver_Complete_Guide.pdf',
-    pdfLabel: 'Read 19-Page Technical PDF',
+    pdfUrl: '/media/splendor-gto/Splendor_4P_Base_GTO_Solver_Guide.pdf',
+    pdfLabel: 'Read Base 4p Technical PDF',
     sandboxUrl: '/demos/splendor-gto/explorer.html',
     updatedAt: UPDATED_AT
   },
