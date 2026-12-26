@@ -1,5 +1,13 @@
-import { useEffect } from 'react';
-import { ArrowUpRight, Github, Lock, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import {
+  ArrowUpRight,
+  Compass,
+  FileText,
+  Github,
+  Lock,
+  Play,
+  X
+} from 'lucide-react';
 import type { PortfolioProject } from '../types';
 
 interface ProjectDrawerProps {
@@ -8,6 +16,8 @@ interface ProjectDrawerProps {
 }
 
 export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
   useEffect(() => {
     if (!project) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -18,6 +28,15 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
   }, [project, onClose]);
 
   if (!project) return null;
+
+  const isExternal = (url: string) => /^https?:\/\//i.test(url);
+
+  const jumpToChapter = (seconds: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = seconds;
+    v.play().catch(() => {});
+  };
 
   return (
     <div
@@ -82,18 +101,37 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '0.75rem',
+            gap: '0.65rem',
             marginBottom: '1.5rem'
           }}
         >
           {project.liveUrl && (
             <a
               href={project.liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={isExternal(project.liveUrl) ? '_blank' : undefined}
+              rel={isExternal(project.liveUrl) ? 'noopener noreferrer' : undefined}
               className="btn btn-primary btn-sm"
             >
-              Visit Live Build <ArrowUpRight size={15} />
+              {isExternal(project.liveUrl) ? 'Visit Live Build' : 'Launch Interactive Demo'}{' '}
+              <ArrowUpRight size={15} />
+            </a>
+          )}
+          {project.pdfUrl && (
+            <a
+              href={project.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary btn-sm"
+            >
+              <FileText size={15} /> {project.pdfLabel || 'Read Technical PDF'}
+            </a>
+          )}
+          {project.sandboxUrl && (
+            <a
+              href={project.sandboxUrl}
+              className="btn btn-secondary btn-sm"
+            >
+              <Compass size={15} /> Math Sandbox
             </a>
           )}
           {project.visibility === 'public' && project.repoUrl ? (
@@ -119,6 +157,44 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
             </span>
           )}
         </div>
+
+        {project.videoUrl && (
+          <div className="drawer-section">
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Play size={13} /> Explainer Episode (1080p · 60fps)
+            </h3>
+            <div className="drawer-video-wrap">
+              <video
+                ref={videoRef}
+                controls
+                playsInline
+                preload="metadata"
+                poster={project.videoPoster}
+                className="drawer-video"
+              >
+                <source src={project.videoUrl} type="video/mp4" />
+              </video>
+            </div>
+            {project.videoCaption && (
+              <p className="drawer-video-caption">{project.videoCaption}</p>
+            )}
+            {project.videoChapters && project.videoChapters.length > 0 && (
+              <div className="drawer-chapters">
+                {project.videoChapters.map((ch) => (
+                  <button
+                    key={ch.label}
+                    type="button"
+                    className="drawer-chapter-pill"
+                    onClick={() => jumpToChapter(ch.time)}
+                  >
+                    <span className="drawer-chapter-time">{ch.label}</span>
+                    <span>{ch.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="drawer-section">
           <h3>Overview</h3>

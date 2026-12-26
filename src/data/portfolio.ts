@@ -29,6 +29,49 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
 
 export const FEATURED_PROJECTS: PortfolioProject[] = [
   {
+    id: 'splendor-gto-solver',
+    slug: 'splendor-gto-solver',
+    title: '4-Player Splendor GTO Solver',
+    tagline:
+      'Real-time 4-player equilibrium solver across Base Splendor and all four Cities of Splendor expansions — with live demo, Manim explainer video, and 19-page technical monograph.',
+    summary:
+      'Classical 2-player minimax collapses at a 4-player table because blocking the leader can accidentally hand victory to a third seat. Built from scratch in zero-dependency Rust and PyTorch (Apple Silicon MPS), this hybrid equilibrium solver models all 120 physical cards, 10 Nobles, 14 double-sided City tiles, 5 Trading Posts, Orient powers, and Strongholds Conquest simultaneously — achieving an 83.3% 4-player Arena win rate across all expansions in ~10–14 ms per turn.',
+    architecture:
+      'Decomposes ~30,000 compound expansion actions per turn into a 12-state micro-phase automaton (~25 branches/step). Combines 4-thread Single-Observer Information-Set MCTS (SO-ISMCTS) with availability-damped PUCT, a 4-player Discounted Regret-Matching+ (DCFR) and Quantal-Regularized Equilibrium subgame solver, an Exact PIMC-Maxⁿ endgame solver with shallow upper-bound pruning, and a 224-feature seat-rotated PyTorch 3-head ResNet (Policy, 4p Value, Deep CFR Regrets) hot-loaded into pure Rust with zero FFI overhead.',
+    highlights: [
+      'Live zero-backend browser demo running in-browser 4-color SO-ISMCTS + 4p DCFR/RM+ with all 165 physical card scans, ML Coach, Move Grader, and time-travel replay.',
+      '83.3% 4-player Arena win rate across Base + Cities + Trading Posts + Orient + Strongholds combined (vs. 25% 4-player parity).',
+      'Accompanied by a 1080p 60fps 3Blue1Brown-style Manim explainer episode and a complete 19-page from-scratch technical PDF guide with 6 worked numerical traces.'
+    ],
+    year: '2026',
+    category: 'Markets & Quant',
+    stack: ['Rust', 'PyTorch', 'SO-ISMCTS', 'DCFR / RM+', 'React'],
+    featured: true,
+    sortOrder: 1,
+    visibility: 'public',
+    status: 'Live Demo · Video · PDF',
+    repoUrl: 'https://github.com/mlyin/splendor-gto-solver',
+    liveUrl: '/demos/splendor-gto/index.html',
+    coverImage: '/images/cover_splendor_gto.jpg',
+    videoUrl: '/media/splendor-gto/Splendor_GTO_3Blue1Brown_Episode.mp4',
+    videoPoster: '/media/splendor-gto/episode_poster.png',
+    videoCaption:
+      'How a 4-Player Splendor GTO Solver Thinks — 1080p 60fps Manim episode with Computer Modern vector equations, synced narration, and felt-piano score (3:10).',
+    videoChapters: [
+      { time: 0.0, label: '0:00', title: 'Hook: All 4 Expansions' },
+      { time: 11.45, label: '0:11', title: 'I. 4p Simplex' },
+      { time: 38.2, label: '0:38', title: 'II. Hidden Worlds' },
+      { time: 63.93, label: '1:04', title: 'III. 4-Color IS-MCTS' },
+      { time: 89.34, label: '1:29', title: 'IV. DCFR Mixing' },
+      { time: 119.02, label: '1:59', title: 'V. Micro-Phases & Maxⁿ' },
+      { time: 159.62, label: '2:40', title: 'VI. Rust × PyTorch' }
+    ],
+    pdfUrl: '/media/splendor-gto/Splendor_4P_GTO_Solver_Complete_Guide.pdf',
+    pdfLabel: 'Read 19-Page Technical PDF',
+    sandboxUrl: '/demos/splendor-gto/explorer.html',
+    updatedAt: UPDATED_AT
+  },
+  {
     id: 'flock',
     slug: 'flock',
     title: 'Flock',

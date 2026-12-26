@@ -36,6 +36,12 @@ export interface PortfolioProfile {
   updatedAt: string;
 }
 
+export interface VideoChapter {
+  time: number;
+  label: string;
+  title: string;
+}
+
 export interface PortfolioProject {
   id: string;
   slug: string;
@@ -54,6 +60,13 @@ export interface PortfolioProject {
   repoUrl: string;
   liveUrl: string;
   coverImage: string;
+  videoUrl?: string;
+  videoPoster?: string;
+  videoCaption?: string;
+  videoChapters?: VideoChapter[];
+  pdfUrl?: string;
+  pdfLabel?: string;
+  sandboxUrl?: string;
   updatedAt: string;
 }
 

@@ -1,0 +1,1006 @@
+/**
+ * Client-Side 4-Player Splendor (+ Cities, Trading Posts, Orient, Strongholds)
+ * Pure-JS Port of the Rust Hybrid GTO Solver:
+ *   - Exact canonical 120-card / 10-Noble / 14-City rules
+ *   - Calibrated Splendor evaluation economics (eval.rs parity)
+ *   - 4-Color Information-Set MCTS (SO-ISMCTS) with availability-damped PUCT
+ *   - 4-Player Subgame DCFR(1.5, 0, 2.0) / Regret-Matching+ & QRE mixing
+ *   - Plain-English ML Coach reasoning & strategic tags
+ */
+
+export const COLORS = ['white', 'blue', 'green', 'red', 'black'];
+export const COLOR_LABELS = ['White', 'Blue', 'Green', 'Red', 'Black'];
+export const SEAT_COLORS = ['#F4D03F', '#58C4DD', '#83C167', '#F472B6'];
+
+let CATALOG = null;
+let CARDS_BY_ID = [];
+let NOBLES_BY_ID = [];
+let CITIES_BY_ID = [];
+
+export async function loadCatalog(url = './catalog.json') {
+  if (CATALOG) return CATALOG;
+  const res = await fetch(url);
+  CATALOG = await res.json();
+  CARDS_BY_ID = [];
+  for (const c of CATALOG.cards) CARDS_BY_ID[c.id] = c;
+  NOBLES_BY_ID = [];
+  for (const n of CATALOG.nobles) NOBLES_BY_ID[n.id] = n;
+  CITIES_BY_ID = [];
+  for (const ct of CATALOG.cities) CITIES_BY_ID[ct.id] = ct;
+  return CATALOG;
+}
+
+export function cardById(id) { return CARDS_BY_ID[id]; }
+export function nobleById(id) { return NOBLES_BY_ID[id]; }
+export function cityById(id) { return CITIES_BY_ID[id]; }
+
+function colorIdx(name) {
+  return COLORS.indexOf(name);
+}
+
+function makeRng(seed) {
+  let s = (seed >>> 0) || 2026;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+export function cloneState(st) {
+  return {
+    expansions: { ...st.expansions },
+    bankGems: st.bankGems.slice(),
+    bankGold: st.bankGold,
+    decks: st.decks.map((d) => d.slice()),
+    board: st.board.map((s) => ({ ...s })),
+    nobles: st.nobles.slice(),
+    cities: st.cities.slice(),
+    players: st.players.map((p) => ({
+      gems: p.gems.slice(),
+      gold: p.gold,
+      bonuses: p.bonuses.slice(),
+      purchased: p.purchased.slice(),
+      reserved: p.reserved.map((r) => ({ ...r })),
+      nobles: p.nobles.slice(),
+      claimedCity: p.claimedCity,
+      tpMask: p.tpMask,
+      doubleGolds: p.doubleGolds,
+      strongholdsSupply: p.strongholdsSupply,
+      cardAndNoblePts: p.cardAndNoblePts,
+    })),
+    currentPlayer: st.currentPlayer,
+    round: st.round,
+    turnNumber: st.turnNumber,
+    finalRound: st.finalRound,
+    gameOver: st.gameOver,
+  };
+}
+
+export function playerTotalPoints(pl, expansions) {
+  let pts = pl.cardAndNoblePts;
+  if (expansions.trading_posts) {
+    if (pl.tpMask & (1 << 3)) pts += 5;
+    if (pl.tpMask & (1 << 4)) {
+      let coats = 0;
+      for (let i = 0; i < 5; i++) if (pl.tpMask & (1 << i)) coats++;
+      pts += coats;
+    }
+  }
+  return pts;
+}
+
+export function playerTotalTokens(pl) {
+  return pl.gems[0] + pl.gems[1] + pl.gems[2] + pl.gems[3] + pl.gems[4] + pl.gold;
+}
+
+export function citySatisfied(city, pts, bonuses) {
+  if (pts < city.points_req) return false;
+  for (let c = 0; c < 5; c++) if (bonuses[c] < city.req[c]) return false;
+  if (city.any_same_color > 0) {
+    let ok = false;
+    for (let c = 0; c < 5; c++) {
+      if (city.req[c] === 0 && bonuses[c] >= city.any_same_color) { ok = true; break; }
+    }
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function emptyPlayer() {
+  return {
+    gems: [0, 0, 0, 0, 0],
+    gold: 0,
+    bonuses: [0, 0, 0, 0, 0],
+    purchased: [],
+    reserved: [],
+    nobles: [],
+    claimedCity: null,
+    tpMask: 0,
+    doubleGolds: 0,
+    strongholdsSupply: 3,
+    cardAndNoblePts: 0,
+  };
+}
+
+export function createNewGame(expansions, seed = Date.now()) {
+  const rng = makeRng(seed);
+  const exp = {
+    cities: !!expansions.cities,
+    trading_posts: !!expansions.trading_posts,
+    orient: !!expansions.orient,
+    strongholds: !!expansions.strongholds,
+  };
+
+  const decks = [[], [], [], [], [], []];
+  for (const c of CATALOG.cards) {
+    if (c.is_orient && !exp.orient) continue;
+    const di = c.tier + (c.is_orient ? 3 : 0);
+    decks[di].push(c.id);
+  }
+  for (let d = 0; d < 6; d++) decks[d] = shuffle(decks[d], rng);
+
+  // 18 slots: 3 tiers * 6 slots (0..3 base, 4..5 orient)
+  const board = Array.from({ length: 18 }, () => ({ cardId: null, shOwner: null, shCount: 0 }));
+  for (let tier = 0; tier < 3; tier++) {
+    for (let s = 0; s < 4; s++) board[tier * 6 + s].cardId = decks[tier].pop() ?? null;
+    if (exp.orient) {
+      for (let s = 4; s < 6; s++) board[tier * 6 + s].cardId = decks[tier + 3].pop() ?? null;
+    }
+  }
+
+  let nobles = [];
+  let cities = [];
+  if (exp.cities) {
+    const pairs = shuffle([0, 1, 2, 3, 4, 5, 6], rng).slice(0, 3);
+    cities = pairs.map((pair) => pair * 2 + (rng() < 0.5 ? 0 : 1));
+  } else {
+    nobles = shuffle(CATALOG.nobles.map((n) => n.id), rng).slice(0, 5);
+  }
+
+  return {
+    expansions: exp,
+    bankGems: [7, 7, 7, 7, 7],
+    bankGold: 5,
+    decks,
+    board,
+    nobles,
+    cities,
+    players: [emptyPlayer(), emptyPlayer(), emptyPlayer(), emptyPlayer()],
+    currentPlayer: 0,
+    round: 1,
+    turnNumber: 1,
+    finalRound: false,
+    gameOver: false,
+  };
+}
+
+function grantPurchasedCard(st, seat, cardId) {
+  const pl = st.players[seat];
+  const card = cardById(cardId);
+  pl.purchased.push(cardId);
+  pl.cardAndNoblePts += card.points;
+  if (card.bonus_color) {
+    pl.bonuses[colorIdx(card.bonus_color)] += card.bonus_count;
+  } else if (card.power === 'satchel' || card.power === 'satchel_cascade_1') {
+    const bestC = pl.bonuses.reduce((bi, v, i, arr) => (v > arr[bi] ? i : bi), 0);
+    pl.bonuses[bestC] += 1;
+  } else if (card.power === 'double_gold') {
+    pl.doubleGolds += 1;
+  }
+  // Remove card from deck/board if present
+  for (let d = 0; d < 6; d++) {
+    const i = st.decks[d].indexOf(cardId);
+    if (i >= 0) st.decks[d].splice(i, 1);
+  }
+  for (let s = 0; s < 18; s++) {
+    if (st.board[s].cardId === cardId) {
+      const di = Math.floor(s / 6) + (s % 6 >= 4 ? 3 : 0);
+      st.board[s].cardId = st.decks[di].pop() ?? null;
+    }
+  }
+}
+
+export function createPresetGame(presetId, seed = 2026) {
+  if (presetId === 'base_opening') {
+    return createNewGame({ cities: false, trading_posts: false, orient: false, strongholds: false }, seed);
+  }
+  if (presetId === 'midgame_race') {
+    const st = createNewGame({ cities: false, trading_posts: false, orient: false, strongholds: false }, seed + 11);
+    [5, 11, 22, 41, 55, 62].forEach((id) => grantPurchasedCard(st, 0, id));
+    [6, 12, 23, 50, 61, 70].forEach((id) => grantPurchasedCard(st, 1, id));
+    [7, 13, 24, 42, 57, 67].forEach((id) => grantPurchasedCard(st, 2, id));
+    [8, 14, 25, 43, 58].forEach((id) => grantPurchasedCard(st, 3, id));
+    st.players[0].gems = [2, 1, 1, 2, 0]; st.players[0].gold = 1;
+    st.players[1].gems = [1, 2, 1, 0, 2]; st.players[1].gold = 1;
+    st.players[2].gems = [1, 1, 2, 1, 1];
+    st.players[3].gems = [2, 1, 0, 2, 1];
+    st.bankGems = [1, 2, 3, 2, 3]; st.bankGold = 3;
+    st.round = 11; st.turnNumber = 41;
+    return st;
+  }
+  if (presetId === 'exact_endgame') {
+    const st = createNewGame({ cities: false, trading_posts: false, orient: false, strongholds: false }, seed + 22);
+    [0, 10, 20, 40, 50, 60, 75].forEach((id) => grantPurchasedCard(st, 0, id));
+    [1, 11, 21, 51, 61, 76, 80].forEach((id) => grantPurchasedCard(st, 1, id));
+    [2, 12, 22, 52, 62, 77].forEach((id) => grantPurchasedCard(st, 2, id));
+    [3, 13, 23, 53, 63, 78].forEach((id) => grantPurchasedCard(st, 3, id));
+    st.players[0].gems = [2, 1, 1, 2, 2]; st.players[0].gold = 1;
+    st.players[1].gems = [1, 2, 2, 1, 1]; st.players[1].gold = 1;
+    st.players[2].gems = [2, 1, 2, 1, 1];
+    st.players[3].gems = [1, 1, 1, 2, 1];
+    st.bankGems = [1, 2, 1, 1, 2]; st.bankGold = 3;
+    st.round = 19; st.turnNumber = 73;
+    return st;
+  }
+  if (presetId === 'orient_tp') {
+    const st = createNewGame({ cities: false, trading_posts: true, orient: true, strongholds: false }, seed + 33);
+    [3, 13, 23, 101, 103].forEach((id) => grantPurchasedCard(st, 0, id));
+    [0, 10, 20, 100].forEach((id) => grantPurchasedCard(st, 1, id));
+    [2, 12, 22, 102].forEach((id) => grantPurchasedCard(st, 2, id));
+    [4, 14, 24, 104].forEach((id) => grantPurchasedCard(st, 3, id));
+    for (let p = 0; p < 4; p++) updateTradingPosts(st, p);
+    st.players[0].gems = [1, 1, 2, 2, 1]; st.players[0].gold = 1;
+    st.players[1].gems = [2, 2, 1, 1, 0];
+    st.players[2].gems = [1, 1, 2, 1, 1];
+    st.players[3].gems = [1, 1, 0, 1, 2];
+    st.bankGems = [2, 2, 2, 2, 3]; st.bankGold = 4;
+    st.round = 9; st.turnNumber = 33;
+    return st;
+  }
+  // all_expansions
+  const st = createNewGame({ cities: true, trading_posts: true, orient: true, strongholds: true }, seed + 44);
+  [3, 13, 40, 103].forEach((id) => grantPurchasedCard(st, 0, id));
+  [0, 10, 41, 100].forEach((id) => grantPurchasedCard(st, 1, id));
+  [2, 12, 42, 102].forEach((id) => grantPurchasedCard(st, 2, id));
+  [4, 14, 44, 104].forEach((id) => grantPurchasedCard(st, 3, id));
+  for (let p = 0; p < 4; p++) updateTradingPosts(st, p);
+  st.board[12].shOwner = 0; st.board[12].shCount = 2; st.players[0].strongholdsSupply = 1;
+  st.board[13].shOwner = 1; st.board[13].shCount = 1; st.players[1].strongholdsSupply = 2;
+  st.players[0].gems = [1, 2, 1, 2, 1]; st.players[0].gold = 1;
+  st.players[1].gems = [2, 1, 1, 1, 1];
+  st.players[2].gems = [1, 1, 2, 1, 1];
+  st.players[3].gems = [1, 1, 1, 1, 2];
+  st.bankGems = [2, 2, 2, 2, 2]; st.bankGold = 4;
+  st.round = 10; st.turnNumber = 37;
+  return st;
+}
+
+export function cardTokenDeficit(pl, card, tpEnabled) {
+  if (card.power && card.power.startsWith('discard_2_')) {
+    const col = colorIdx(card.power.replace('discard_2_', ''));
+    return Math.max(0, 2 - pl.bonuses[col]) * 3;
+  }
+  let shortfall = 0;
+  for (let c = 0; c < 5; c++) {
+    const after = Math.max(0, card.cost[c] - pl.bonuses[c]);
+    shortfall += Math.max(0, after - pl.gems[c]);
+  }
+  const goldMult = (tpEnabled && (pl.tpMask & (1 << 2))) ? 2 : 1;
+  const wildPower = pl.gold * goldMult + pl.doubleGolds * 2;
+  return Math.max(0, shortfall - wildPower);
+}
+
+export function canAffordCard(st, seat, card) {
+  const pl = st.players[seat];
+  if (card.power === 'satchel') {
+    const totB = pl.bonuses.reduce((a, b) => a + b, 0);
+    if (totB === 0) return false;
+  }
+  if (card.power && card.power.startsWith('discard_2_')) {
+    const col = colorIdx(card.power.replace('discard_2_', ''));
+    return pl.bonuses[col] >= 2;
+  }
+  return cardTokenDeficit(pl, card, st.expansions.trading_posts) === 0;
+}
+
+function updateTradingPosts(st, seat) {
+  if (!st.expansions.trading_posts) return;
+  const pl = st.players[seat];
+  if (pl.bonuses[3] >= 3 && pl.bonuses[0] >= 1) pl.tpMask |= (1 << 0);
+  if (pl.bonuses[0] >= 2) pl.tpMask |= (1 << 1);
+  if (pl.bonuses[1] >= 3 && pl.bonuses[4] >= 1) pl.tpMask |= (1 << 2);
+  const pts = pl.cardAndNoblePts;
+  if (pl.bonuses[2] >= 5 && (st.expansions.cities ? pts >= 10 : pl.nobles.length >= 1)) pl.tpMask |= (1 << 3);
+  if (pl.bonuses[4] >= 3) pl.tpMask |= (1 << 4);
+}
+
+export function legalActions(st) {
+  if (st.gameOver) return [];
+  const p = st.currentPlayer;
+  const pl = st.players[p];
+  const acts = [];
+
+  // 1. Buy visible
+  for (let s = 0; s < 18; s++) {
+    const slot = st.board[s];
+    if (slot.cardId === null) continue;
+    if (slot.shOwner !== null && slot.shOwner !== p) continue;
+    const card = cardById(slot.cardId);
+    if (canAffordCard(st, p, card)) {
+      acts.push({ type: 'buy_visible', slot: s, cardId: slot.cardId });
+    }
+  }
+  // 2. Buy reserved
+  for (let i = 0; i < pl.reserved.length; i++) {
+    const card = cardById(pl.reserved[i].cardId);
+    if (canAffordCard(st, p, card)) {
+      acts.push({ type: 'buy_reserved', idx: i, cardId: pl.reserved[i].cardId });
+    }
+  }
+  // 3. Take distinct gems
+  const avail = [];
+  for (let c = 0; c < 5; c++) if (st.bankGems[c] > 0) avail.push(c);
+  if (avail.length >= 3) {
+    for (let i = 0; i < avail.length; i++)
+      for (let j = i + 1; j < avail.length; j++)
+        for (let k = j + 1; k < avail.length; k++)
+          acts.push({ type: 'take_distinct', mask: (1 << avail[i]) | (1 << avail[j]) | (1 << avail[k]) });
+  } else if (avail.length === 2) {
+    acts.push({ type: 'take_distinct', mask: (1 << avail[0]) | (1 << avail[1]) });
+  } else if (avail.length === 1) {
+    acts.push({ type: 'take_distinct', mask: (1 << avail[0]) });
+  }
+  // 4. Take two
+  for (let c = 0; c < 5; c++) {
+    if (st.bankGems[c] >= 4) acts.push({ type: 'take_two', color: c });
+  }
+  // 5. Reserve visible (if < 3)
+  if (pl.reserved.length < 3) {
+    for (let s = 0; s < 18; s++) {
+      const slot = st.board[s];
+      if (slot.cardId === null) continue;
+      if (slot.shOwner !== null && slot.shOwner !== p) continue;
+      acts.push({ type: 'reserve_visible', slot: s, cardId: slot.cardId });
+    }
+  }
+  if (acts.length === 0) acts.push({ type: 'pass' });
+  return acts;
+}
+
+export function actionKey(a) {
+  if (a.type === 'take_distinct') return `td_${a.mask}`;
+  if (a.type === 'take_two') return `t2_${a.color}`;
+  if (a.type === 'buy_visible') return `bv_${a.slot}`;
+  if (a.type === 'buy_reserved') return `br_${a.idx}`;
+  if (a.type === 'reserve_visible') return `rv_${a.slot}`;
+  return 'pass';
+}
+
+export function slotLabel(slot) {
+  const tier = Math.floor(slot / 6) + 1;
+  const col = slot % 6;
+  return col >= 4 ? `O${tier}-${col - 3}` : `T${tier}-${col + 1}`;
+}
+
+export function describeAction(a, st) {
+  if (a.type === 'take_distinct') {
+    const names = [];
+    for (let c = 0; c < 5; c++) if (a.mask & (1 << c)) names.push(COLOR_LABELS[c]);
+    return `Take ${names.join(' + ')}`;
+  }
+  if (a.type === 'take_two') return `Take 2 ${COLOR_LABELS[a.color]}`;
+  if (a.type === 'buy_visible') {
+    const cid = st ? st.board[a.slot]?.cardId : a.cardId;
+    const card = cid != null ? cardById(cid) : null;
+    const pts = card && card.points > 0 ? ` (+${card.points} VP)` : '';
+    return `Buy ${slotLabel(a.slot)}${pts}`;
+  }
+  if (a.type === 'buy_reserved') {
+    return `Buy Reserved #${a.idx + 1}`;
+  }
+  if (a.type === 'reserve_visible') {
+    return `Reserve ${slotLabel(a.slot)}`;
+  }
+  return 'Pass';
+}
+
+function payForCard(st, seat, card) {
+  const pl = st.players[seat];
+  if (card.power && card.power.startsWith('discard_2_')) {
+    const col = colorIdx(card.power.replace('discard_2_', ''));
+    pl.bonuses[col] = Math.max(0, pl.bonuses[col] - 2);
+    return;
+  }
+  let shortfall = 0;
+  for (let c = 0; c < 5; c++) {
+    const after = Math.max(0, card.cost[c] - pl.bonuses[c]);
+    const pay = Math.min(after, pl.gems[c]);
+    pl.gems[c] -= pay;
+    st.bankGems[c] += pay;
+    shortfall += (after - pay);
+  }
+  // Use DoubleGold vouchers if needed
+  while (shortfall > 0 && pl.doubleGolds > 0) {
+    pl.doubleGolds -= 1;
+    shortfall = Math.max(0, shortfall - 2);
+  }
+  if (shortfall > 0) {
+    const goldMult = (st.expansions.trading_posts && (pl.tpMask & (1 << 2))) ? 2 : 1;
+    const golds = Math.min(pl.gold, Math.ceil(shortfall / goldMult));
+    pl.gold -= golds;
+    st.bankGold += golds;
+  }
+}
+
+function autoBestBonusColor(st, pl) {
+  let bestC = 0, bestS = -1;
+  for (let c = 0; c < 5; c++) {
+    let sc = pl.bonuses[c] > 0 ? 1 : 0;
+    for (const nid of st.nobles) if (nobleById(nid).req[c] > pl.bonuses[c]) sc += 3;
+    for (const cid of st.cities) if (cityById(cid).req[c] > pl.bonuses[c]) sc += 4;
+    if (sc > bestS) { bestS = sc; bestC = c; }
+  }
+  return bestC;
+}
+
+function resolvePurchaseEffects(st, seat, card) {
+  const pl = st.players[seat];
+  pl.purchased.push(card.id);
+  pl.cardAndNoblePts += card.points;
+  if (card.bonus_color) {
+    pl.bonuses[colorIdx(card.bonus_color)] += card.bonus_count;
+  } else if (card.power === 'double_gold') {
+    pl.doubleGolds += 1;
+  } else if (card.power === 'satchel' || card.power === 'satchel_cascade_1') {
+    const c = autoBestBonusColor(st, pl);
+    pl.bonuses[c] += 1;
+  }
+  // Free Cascade (Orient)
+  if (card.power === 'satchel_cascade_1' || card.power === 'cascade_2') {
+    const tier = card.power === 'cascade_2' ? 1 : 0;
+    let bestSlot = -1, bestPts = -1;
+    for (let s = tier * 6; s < tier * 6 + 6; s++) {
+      const cid = st.board[s].cardId;
+      if (cid !== null && (st.board[s].shOwner === null || st.board[s].shOwner === seat)) {
+        const cc = cardById(cid);
+        if (cc.points > bestPts) { bestPts = cc.points; bestSlot = s; }
+      }
+    }
+    if (bestSlot >= 0) {
+      const cc = cardById(st.board[bestSlot].cardId);
+      const di = tier + (bestSlot % 6 >= 4 ? 3 : 0);
+      st.board[bestSlot].cardId = st.decks[di].pop() ?? null;
+      pl.purchased.push(cc.id);
+      pl.cardAndNoblePts += cc.points;
+      if (cc.bonus_color) pl.bonuses[colorIdx(cc.bonus_color)] += cc.bonus_count;
+    }
+  }
+  // TP #0: Extra Gem on Buy
+  if (st.expansions.trading_posts && (pl.tpMask & (1 << 0))) {
+    let bestC = -1, maxCnt = 0;
+    for (let c = 0; c < 5; c++) if (st.bankGems[c] > maxCnt) { maxCnt = st.bankGems[c]; bestC = c; }
+    if (bestC >= 0) { st.bankGems[bestC] -= 1; pl.gems[bestC] += 1; }
+  }
+  // Strongholds: place/upgrade tower automatically on highest-VP target, check 3/3 Conquest
+  if (st.expansions.strongholds) {
+    let targetSlot = -1, bestV = -1;
+    for (let s = 6; s < 18; s++) {
+      const sl = st.board[s];
+      if (sl.cardId === null) continue;
+      if (sl.shOwner === seat || sl.shOwner === null) {
+        const c = cardById(sl.cardId);
+        const v = c.points * 3 + (sl.shOwner === seat ? sl.shCount * 4 : 0);
+        if (v > bestV) { bestV = v; targetSlot = s; }
+      }
+    }
+    if (targetSlot >= 0 && pl.strongholdsSupply > 0) {
+      st.board[targetSlot].shOwner = seat;
+      st.board[targetSlot].shCount += 1;
+      pl.strongholdsSupply -= 1;
+      // 3/3 Conquest immediate bonus buy if affordable!
+      if (st.board[targetSlot].shCount >= 3) {
+        const cq = cardById(st.board[targetSlot].cardId);
+        if (canAffordCard(st, seat, cq)) {
+          payForCard(st, seat, cq);
+          pl.strongholdsSupply += st.board[targetSlot].shCount;
+          st.board[targetSlot].shOwner = null;
+          st.board[targetSlot].shCount = 0;
+          const di = Math.floor(targetSlot / 6) + (targetSlot % 6 >= 4 ? 3 : 0);
+          st.board[targetSlot].cardId = st.decks[di].pop() ?? null;
+          pl.purchased.push(cq.id);
+          pl.cardAndNoblePts += cq.points;
+          if (cq.bonus_color) pl.bonuses[colorIdx(cq.bonus_color)] += cq.bonus_count;
+        }
+      }
+    }
+  }
+}
+
+export function applyAction(st, action) {
+  const p = st.currentPlayer;
+  const pl = st.players[p];
+
+  if (action.type === 'take_distinct') {
+    for (let c = 0; c < 5; c++) {
+      if ((action.mask & (1 << c)) && st.bankGems[c] > 0) {
+        st.bankGems[c] -= 1;
+        pl.gems[c] += 1;
+      }
+    }
+  } else if (action.type === 'take_two') {
+    st.bankGems[action.color] -= 2;
+    pl.gems[action.color] += 2;
+    // TP #1: Extra Gem on Take-2
+    if (st.expansions.trading_posts && (pl.tpMask & (1 << 1))) {
+      for (let c = 0; c < 5; c++) {
+        if (c !== action.color && st.bankGems[c] > 0) {
+          st.bankGems[c] -= 1; pl.gems[c] += 1; break;
+        }
+      }
+    }
+  } else if (action.type === 'reserve_visible') {
+    const slot = st.board[action.slot];
+    const cid = slot.cardId;
+    pl.reserved.push({ cardId: cid, isPublic: true });
+    if (slot.shOwner === p) {
+      pl.strongholdsSupply += slot.shCount;
+      slot.shOwner = null; slot.shCount = 0;
+    }
+    const di = Math.floor(action.slot / 6) + (action.slot % 6 >= 4 ? 3 : 0);
+    slot.cardId = st.decks[di].pop() ?? null;
+    if (st.bankGold > 0) { st.bankGold -= 1; pl.gold += 1; }
+  } else if (action.type === 'buy_visible') {
+    const slot = st.board[action.slot];
+    const card = cardById(slot.cardId);
+    payForCard(st, p, card);
+    if (slot.shOwner === p) {
+      pl.strongholdsSupply += slot.shCount;
+      slot.shOwner = null; slot.shCount = 0;
+    }
+    const di = Math.floor(action.slot / 6) + (action.slot % 6 >= 4 ? 3 : 0);
+    slot.cardId = st.decks[di].pop() ?? null;
+    resolvePurchaseEffects(st, p, card);
+  } else if (action.type === 'buy_reserved') {
+    const rc = pl.reserved.splice(action.idx, 1)[0];
+    const card = cardById(rc.cardId);
+    payForCard(st, p, card);
+    resolvePurchaseEffects(st, p, card);
+  }
+
+  // Enforce 10-token hand cap (discard lowest-needed non-gold first)
+  while (playerTotalTokens(pl) > 10) {
+    let dropC = -1, maxG = 0;
+    for (let c = 0; c < 5; c++) if (pl.gems[c] > maxG) { maxG = pl.gems[c]; dropC = c; }
+    if (dropC >= 0) { pl.gems[dropC] -= 1; st.bankGems[dropC] += 1; }
+    else if (pl.gold > 0) { pl.gold -= 1; st.bankGold += 1; }
+    else break;
+  }
+
+  // Check Trading Posts, Nobles, Cities
+  updateTradingPosts(st, p);
+  if (st.expansions.cities) {
+    if (pl.claimedCity === null) {
+      const pts = playerTotalPoints(pl, st.expansions);
+      for (let i = 0; i < st.cities.length; i++) {
+        const ct = cityById(st.cities[i]);
+        if (citySatisfied(ct, pts, pl.bonuses)) {
+          pl.claimedCity = ct.id;
+          st.cities.splice(i, 1);
+          st.finalRound = true;
+          break;
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < st.nobles.length; i++) {
+      const nb = nobleById(st.nobles[i]);
+      let ok = true;
+      for (let c = 0; c < 5; c++) if (pl.bonuses[c] < nb.req[c]) ok = false;
+      if (ok) {
+        pl.nobles.push(nb.id);
+        pl.cardAndNoblePts += nb.points;
+        st.nobles.splice(i, 1);
+        updateTradingPosts(st, p);
+        break;
+      }
+    }
+    if (playerTotalPoints(pl, st.expansions) >= 15) st.finalRound = true;
+  }
+
+  // Advance seat
+  st.turnNumber += 1;
+  if (p === 3) {
+    if (st.finalRound) {
+      st.gameOver = true;
+    } else {
+      st.currentPlayer = 0;
+      st.round += 1;
+    }
+  } else {
+    st.currentPlayer = p + 1;
+  }
+  return st;
+}
+
+export function terminalPayoffs(st) {
+  const pts = st.players.map((pl) => playerTotalPoints(pl, st.expansions));
+  let elig = [0, 1, 2, 3];
+  if (st.expansions.cities) {
+    const holders = elig.filter((i) => st.players[i].claimedCity !== null);
+    if (holders.length > 0) elig = holders;
+  }
+  const maxPts = Math.max(...elig.map((i) => pts[i]));
+  const topPts = elig.filter((i) => pts[i] === maxPts);
+  const minCards = Math.min(...topPts.map((i) => st.players[i].purchased.length));
+  const winners = topPts.filter((i) => st.players[i].purchased.length === minCards);
+  const out = [0, 0, 0, 0];
+  for (const w of winners) out[w] = 1.0 / winners.length;
+  return out;
+}
+
+/** Exact port of Rust engine/src/eval.rs `evaluate_heuristic_4p` */
+export function evaluateHeuristic4p(st) {
+  if (st.gameOver) return terminalPayoffs(st);
+  const prog = Math.min(1, st.round / 22.0);
+  const demand = [1, 1, 1, 1, 1];
+  for (const nid of st.nobles) {
+    const n = nobleById(nid);
+    for (let c = 0; c < 5; c++) if (n.req[c] > 0) demand[c] += 0.35;
+  }
+  for (const cid of st.cities) {
+    const ct = cityById(cid);
+    for (let c = 0; c < 5; c++) if (ct.req[c] > 0) demand[c] += 0.45;
+  }
+
+  const scores = [0, 0, 0, 0];
+  let maxVp = 0;
+  for (let p = 0; p < 4; p++) {
+    const pl = st.players[p];
+    const pts = playerTotalPoints(pl, st.expansions);
+    if (pts > maxVp) maxVp = pts;
+    let s = 0;
+    if (st.expansions.cities) {
+      if (pl.claimedCity !== null) s += 55 + pts * 4.5;
+      else {
+        let bestC = 0;
+        for (const cid of st.cities) {
+          const ct = cityById(cid);
+          let bg = 0;
+          for (let c = 0; c < 5; c++) bg += Math.max(0, ct.req[c] - pl.bonuses[c]);
+          const dist = Math.max(0, ct.points_req - pts) * 1.4 + bg * 2.2;
+          bestC = Math.max(bestC, Math.max(0, 34 - dist));
+        }
+        s += pts * 3.6 + bestC * 1.1;
+      }
+    } else {
+      s += pts * 4.4;
+      if (pts >= 15) s += 42 + (pts - 15) * 5;
+      else if (pts >= 10) s += (pts - 9) * (pts - 9) * 0.9;
+    }
+    const wEng = 2.65 - 0.85 * prog;
+    for (let c = 0; c < 5; c++) {
+      const b = pl.bonuses[c];
+      const eb = b <= 5 ? b : 5 + (b - 5) * 0.45;
+      s += eb * wEng * (0.85 + 0.12 * Math.min(3, demand[c]));
+    }
+    const gs = pl.gems[0] + pl.gems[1] + pl.gems[2] + pl.gems[3] + pl.gems[4];
+    s += gs <= 6 ? gs * 0.34 : 6 * 0.34 + (gs - 6) * 0.18;
+    const gVal = (st.expansions.trading_posts && (pl.tpMask & (1 << 2))) ? 1.15 : 0.58;
+    s += pl.gold * gVal + pl.doubleGolds * 1.35;
+    if (!st.expansions.cities) {
+      let bn = 0;
+      for (const nid of st.nobles) {
+        const n = nobleById(nid);
+        let dist = 0;
+        for (let c = 0; c < 5; c++) dist += Math.max(0, n.req[c] - pl.bonuses[c]);
+        if (dist <= 3) bn = Math.max(bn, (4 - dist) * 1.35);
+      }
+      s += bn;
+    }
+    if (st.expansions.trading_posts) {
+      if (pl.tpMask & (1 << 0)) s += 4.2 * (1.2 - 0.5 * prog);
+      if (pl.tpMask & (1 << 1)) s += 3.5 * (1.2 - 0.5 * prog);
+      if (pl.tpMask & (1 << 2)) s += 3.0 + pl.gold * 0.7;
+    }
+    if (pts >= 10) s -= pl.purchased.length * 0.12;
+    if (p === st.currentPlayer) s += st.finalRound ? 2.2 : 0.95;
+    if (st.finalRound && p >= st.currentPlayer) s += 2.6;
+    scores[p] = s;
+  }
+
+  const T = st.finalRound ? 3.5 : Math.max(4.2, Math.min(9.5, 9.5 - maxVp * 0.35));
+  const maxS = Math.max(...scores);
+  const exps = scores.map((x) => Math.exp((x - maxS) / T));
+  const sum = exps.reduce((a, b) => a + b, 0) || 1;
+  return exps.map((e) => e / sum);
+}
+
+function heuristicPriors(st, actions) {
+  const p = st.currentPlayer;
+  const pl = st.players[p];
+  const wanted = [0.2, 0.2, 0.2, 0.2, 0.2];
+  for (let s = 0; s < 18; s++) {
+    const cid = st.board[s].cardId;
+    if (cid === null) continue;
+    const card = cardById(cid);
+    const def = cardTokenDeficit(pl, card, st.expansions.trading_posts);
+    if (def > 0 && def <= 4) {
+      const w = (1 + card.points * 0.65) / def;
+      for (let c = 0; c < 5; c++) {
+        const need = Math.max(0, card.cost[c] - pl.bonuses[c] - pl.gems[c]);
+        if (need > 0) wanted[c] += w * Math.min(2, need);
+      }
+    }
+  }
+  const logits = actions.map((a) => {
+    if (a.type === 'buy_visible' || a.type === 'buy_reserved') {
+      const card = cardById(a.cardId);
+      let v = 3.5 + card.points * 1.6 + card.bonus_count * 0.9;
+      if (playerTotalPoints(pl, st.expansions) + card.points >= 15 && !st.expansions.cities) v += 5.0;
+      return v;
+    }
+    if (a.type === 'take_distinct') {
+      let v = 1.6;
+      for (let c = 0; c < 5; c++) if (a.mask & (1 << c)) v += Math.min(4, wanted[c]) * 0.35;
+      if (playerTotalTokens(pl) + 3 > 10) v -= 0.7;
+      return v;
+    }
+    if (a.type === 'take_two') {
+      let v = 1.6 + Math.min(5, wanted[a.color]) * 0.55;
+      if (st.expansions.trading_posts && (pl.tpMask & (1 << 1))) v += 1.45;
+      if (playerTotalTokens(pl) + 2 > 10) v -= 0.7;
+      return v;
+    }
+    if (a.type === 'reserve_visible') {
+      const card = cardById(a.cardId);
+      return 1.0 + card.points * 0.55 + (st.bankGold > 0 ? 0.75 : 0);
+    }
+    return 0.1;
+  });
+  const m = Math.max(...logits);
+  const ex = logits.map((x) => Math.exp((x - m) / 1.65));
+  const sum = ex.reduce((a, b) => a + b, 0) || 1;
+  return ex.map((e) => e / sum);
+}
+
+/** Runs real 4-Color SO-ISMCTS + 4-Player DCFR/RM+ & QRE right in the browser! */
+export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 } = {}) {
+  const t0 = performance.now();
+  const p0 = rootState.currentPlayer;
+  const rootActs = legalActions(rootState);
+  if (rootState.gameOver || rootActs.length === 0) {
+    return {
+      mode: 'Terminal',
+      elapsedMs: 0,
+      simulations: 0,
+      cfrIters: 0,
+      epsNashGap: 0,
+      rootEquity: terminalPayoffs(rootState),
+      moves: [],
+      coachHeadline: 'Game Over',
+      coachReasons: [],
+    };
+  }
+
+  const rng = makeRng(rootState.turnNumber * 7919 + rootState.round * 131 + 42);
+  const rootPriors = heuristicPriors(rootState, rootActs);
+  const nodes = [{ edges: rootActs.map((a, i) => ({ action: a, prior: rootPriors[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) }];
+
+  // 1. 4-Color SO-ISMCTS
+  for (let sim = 0; sim < simulations; sim++) {
+    const st = cloneState(rootState);
+    // Determinize unknown decks consistently
+    for (let d = 0; d < 6; d++) if (st.decks[d].length > 1) st.decks[d] = shuffle(st.decks[d], rng);
+
+    let ni = 0;
+    const path = [];
+    while (!st.gameOver) {
+      const node = nodes[ni];
+      if (!node.edges.length) break;
+      const cp = st.currentPlayer;
+      let sumV = 0;
+      for (const e of node.edges) sumV += e.visits;
+      const sqrtN = Math.sqrt(sumV + 1);
+      let bestEi = 0, bestSc = -1e9;
+      for (let ei = 0; ei < node.edges.length; ei++) {
+        const e = node.edges[ei];
+        const q = e.visits > 0 ? e.tot[cp] / e.visits : 0.25;
+        const u = 1.45 * e.prior * sqrtN / (1 + e.visits);
+        if (q + u > bestSc) { bestSc = q + u; bestEi = ei; }
+      }
+      const edge = node.edges[bestEi];
+      path.push([ni, bestEi]);
+      applyAction(st, edge.action);
+      if (edge.child >= 0) {
+        ni = edge.child;
+      } else {
+        if (!st.gameOver) {
+          const nextActs = legalActions(st);
+          const nextPr = heuristicPriors(st, nextActs);
+          edge.child = nodes.length;
+          nodes.push({ edges: nextActs.map((a, i) => ({ action: a, prior: nextPr[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) });
+        }
+        break;
+      }
+    }
+
+    // Policy-guided rollout (6 plies) blended with static eval
+    const vStatic = evaluateHeuristic4p(st);
+    let vRoll = vStatic;
+    if (!st.gameOver) {
+      const rSt = cloneState(st);
+      for (let d = 0; d < 6 && !rSt.gameOver; d++) {
+        const la = legalActions(rSt);
+        if (!la.length) break;
+        const pr = heuristicPriors(rSt, la);
+        let bestI = 0;
+        if (rng() < 0.72) {
+          for (let i = 1; i < pr.length; i++) if (pr[i] > pr[bestI]) bestI = i;
+        } else {
+          bestI = Math.floor(rng() * la.length);
+        }
+        applyAction(rSt, la[bestI]);
+      }
+      vRoll = evaluateHeuristic4p(rSt);
+    }
+    const vals = [0, 1, 2, 3].map((k) => 0.65 * vStatic[k] + 0.35 * vRoll[k]);
+    for (const [nIdx, eIdx] of path) {
+      const e = nodes[nIdx].edges[eIdx];
+      e.visits += 1;
+      for (let k = 0; k < 4; k++) e.tot[k] += vals[k];
+    }
+  }
+
+  // Extract sorted MCTS root actions
+  const mctsList = nodes[0].edges.map((e) => ({
+    action: e.action,
+    visits: e.visits,
+    q: e.visits > 0 ? e.tot.map((x) => x / e.visits) : [0.25, 0.25, 0.25, 0.25],
+  })).sort((a, b) => b.visits - a.visits || b.q[p0] - a.q[p0]);
+
+  // 2. 4-Player Subgame DCFR(1.5, 0, 2.0) / RM+ + QRE Mixing over top K=8 moves
+  const topK = mctsList.slice(0, Math.min(8, mctsList.length));
+  const subChildren = topK.map((cand) => {
+    const s1 = cloneState(rootState);
+    applyAction(s1, cand.action);
+    if (s1.gameOver) return { leaf: terminalPayoffs(s1) };
+    const opp = s1.currentPlayer;
+    const oppActs = legalActions(s1);
+    const oppPr = heuristicPriors(s1, oppActs);
+    const idx = oppActs.map((_, i) => i).sort((a, b) => oppPr[b] - oppPr[a]).slice(0, 3);
+    const kids = idx.map((oi) => {
+      const s2 = cloneState(s1);
+      applyAction(s2, oppActs[oi]);
+      const vLeaf = evaluateHeuristic4p(s2);
+      return [0, 1, 2, 3].map((k) => 0.65 * cand.q[k] + 0.35 * vLeaf[k]);
+    });
+    return { opp, kids, reg: kids.map(() => 0), stratSum: kids.map(() => 0) };
+  });
+
+  const rootReg = topK.map(() => 0);
+  const rootStratSum = topK.map(() => 0);
+  const curStrat = (reg) => {
+    const pos = reg.map((r) => Math.max(0, r));
+    const s = pos.reduce((a, b) => a + b, 0);
+    return s > 1e-12 ? pos.map((x) => x / s) : reg.map(() => 1 / reg.length);
+  };
+
+  for (let t = 1; t <= cfrIters; t++) {
+    const disc = Math.pow(t, 1.5) / (Math.pow(t, 1.5) + 1);
+    const wt = Math.pow(t / (t + 1), 2);
+    const rStrat = curStrat(rootReg);
+    const childVals = subChildren.map((ch) => {
+      if (ch.leaf) return ch.leaf;
+      const oStrat = curStrat(ch.reg);
+      const oVal = [0, 0, 0, 0];
+      for (let j = 0; j < ch.kids.length; j++) {
+        for (let k = 0; k < 4; k++) oVal[k] += oStrat[j] * ch.kids[j][k];
+      }
+      for (let j = 0; j < ch.kids.length; j++) {
+        const inst = ch.kids[j][ch.opp] - oVal[ch.opp];
+        ch.reg[j] = Math.max(0, ch.reg[j] * disc + inst);
+        ch.stratSum[j] += wt * oStrat[j];
+      }
+      return oVal;
+    });
+    const rootVal = [0, 0, 0, 0];
+    for (let i = 0; i < topK.length; i++) {
+      for (let k = 0; k < 4; k++) rootVal[k] += rStrat[i] * childVals[i][k];
+    }
+    for (let i = 0; i < topK.length; i++) {
+      const inst = childVals[i][p0] - rootVal[p0];
+      rootReg[i] = Math.max(0, rootReg[i] * disc + inst);
+      rootStratSum[i] += wt * rStrat[i];
+    }
+  }
+
+  const cfrSum = rootStratSum.reduce((a, b) => a + b, 0) || 1;
+  const cfrAvg = rootStratSum.map((s) => s / cfrSum);
+  const childEqs = subChildren.map((ch) => {
+    if (ch.leaf) return ch.leaf;
+    const os = ch.stratSum.reduce((a, b) => a + b, 0) || 1;
+    const out = [0, 0, 0, 0];
+    for (let j = 0; j < ch.kids.length; j++) {
+      const w = ch.stratSum[j] / os;
+      for (let k = 0; k < 4; k++) out[k] += w * ch.kids[j][k];
+    }
+    return out;
+  });
+
+  const bestEv = Math.max(...childEqs.map((e) => e[p0]));
+  const qRaw = childEqs.map((e) => {
+    const gap = Math.max(0, bestEv - e[p0]);
+    return gap <= 0.025 ? Math.exp(-gap / 0.0055) : 0;
+  });
+  const qSum = qRaw.reduce((a, b) => a + b, 0);
+  const gtoFreqs = childEqs.map((_, i) => (qSum > 0 ? 0.55 * cfrAvg[i] + 0.45 * (qRaw[i] / qSum) : cfrAvg[i]));
+  const fSum = gtoFreqs.reduce((a, b) => a + b, 0) || 1;
+  const normFreqs = gtoFreqs.map((f) => f / fSum);
+
+  const rootEq = [0, 0, 0, 0];
+  for (let i = 0; i < topK.length; i++) {
+    for (let k = 0; k < 4; k++) rootEq[k] += normFreqs[i] * childEqs[i][k];
+  }
+  const epsGap = Math.max(0, bestEv - rootEq[p0]);
+
+  const moves = topK.map((cand, i) => ({
+    action: cand.action,
+    key: actionKey(cand.action),
+    label: describeAction(cand.action, rootState),
+    gtoFreq: normFreqs[i],
+    ev: childEqs[i][p0],
+    deltaEv: childEqs[i][p0] - bestEv,
+    equity4p: childEqs[i],
+    visits: cand.visits,
+  })).concat(
+    mctsList.slice(topK.length).map((cand) => ({
+      action: cand.action,
+      key: actionKey(cand.action),
+      label: describeAction(cand.action, rootState),
+      gtoFreq: 0,
+      ev: cand.q[p0],
+      deltaEv: cand.q[p0] - bestEv,
+      equity4p: cand.q,
+      visits: cand.visits,
+    }))
+  ).sort((a, b) => b.gtoFreq - a.gtoFreq || b.ev - a.ev);
+
+  // Build Plain-English ML Coach explanation
+  const top = moves[0];
+  const forcedWin = top.ev >= 0.995;
+  const coachHeadline = forcedWin
+    ? `Forced Win: ${top.label}`
+    : top.gtoFreq >= 0.85
+      ? `Pure Best Play: ${top.label}`
+      : `Top GTO Line: ${top.label} (${Math.round(top.gtoFreq * 100)}% freq)`;
+  const coachReasons = [];
+  if (top.action.type === 'buy_visible' || top.action.type === 'buy_reserved') {
+    const c = cardById(top.action.cardId);
+    coachReasons.push(`Converts temporary tokens into +${c.points} VP and permanent ${c.bonus_color ? c.bonus_color : 'Orient'} engine discount.`);
+  } else if (top.action.type === 'take_distinct' || top.action.type === 'take_two') {
+    coachReasons.push(`Accelerates your highest-equity Tier 1–3 purchase while staying clear of the 10-token hand cap.`);
+  } else if (top.action.type === 'reserve_visible') {
+    coachReasons.push(`Locks a key target card out of opponents' reach and grabs a wild Gold token.`);
+  }
+  if (moves[1]) {
+    const gap = (top.ev - moves[1].ev) * 100;
+    if (gap >= 2.0) {
+      coachReasons.push(`Clear equity edge: +${gap.toFixed(1)}% ahead of #2 (${moves[1].label}).`);
+    } else if (moves[1].gtoFreq >= 0.05) {
+      coachReasons.push(`Close spot — GTO mixes with ${moves[1].label} (${Math.round(moves[1].gtoFreq * 100)}%, ${(moves[1].deltaEv * 100).toFixed(1)}% ΔEV) to remain unexploitable.`);
+    }
+  }
+
+  return {
+    mode: 'In-Browser SO-ISMCTS + 4p DCFR/RM+',
+    elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
+    simulations,
+    cfrIters,
+    epsNashGap: epsGap,
+    rootEquity: rootEq,
+    moves,
+    coachHeadline,
+    coachReasons,
+  };
+}

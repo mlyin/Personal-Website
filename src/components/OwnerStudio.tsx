@@ -52,6 +52,7 @@ const CATEGORIES: ProjectCategory[] = [
 
 const COVER_OPTIONS = [
   { label: 'None', value: '' },
+  { label: 'Splendor GTO 4p Simplex', value: '/images/cover_splendor_gto.jpg' },
   { label: 'Protoss Architectural Grid', value: '/images/cover_protoss.jpg' },
   { label: 'Flock Optical Frame', value: '/images/cover_flock.jpg' },
   { label: 'Glasses Chess Optics', value: '/images/cover_glasses_chess.jpg' },
