@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Glasses Chess — Meta Ray-Ban Display Lens Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #111110; --elev: #181816; --sub: #20201d; --ink: #f3f1eb; --muted: #8f8c82;
+    --border: rgba(243,241,235,0.12); --accent: #e06b4f; --blue: #58c4dd; --gold: #ffe36a; --green: #83c167; --red: #fc6255;
+    --serif: 'Newsreader', Georgia, serif; --sans: 'Inter', system-ui, sans-serif; --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); min-height: 100vh; }
+  header { border-bottom: 1px solid var(--border); padding: 0.9rem 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .back { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  .title-wrap h1 { margin: 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 400; }
+  .badge { font-family: var(--mono); font-size: 0.72rem; color: var(--blue); border: 1px solid rgba(88,196,221,0.35); padding: 0.2rem 0.55rem; border-radius: 99px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; display: grid; grid-template-columns: 1fr; gap: 1.75rem; }
+  @media (min-width: 880px) { main { grid-template-columns: 1.08fr 0.92fr; align-items: start; } }
+
+  /* Simulated Meta Ray-Ban Waveguide Lens Frame */
+  .lens-bezel {
+    background: radial-gradient(circle at 30% 20%, #17232c, #0a0e12 72%);
+    border: 2px solid rgba(88,196,221,0.35);
+    border-radius: 26px;
+    padding: 1.25rem;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.6), inset 0 0 42px rgba(88,196,221,0.08);
+    position: relative;
+  }
+  .lens-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.9rem; font-family: var(--mono); font-size: 0.75rem; color: var(--blue); }
+  .lens-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; box-shadow: 0 0 8px var(--green); }
+  .board-wrap { position: relative; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); }
+  .board-grid { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; }
+  .sq {
+    display: flex; align-items: center; justify-content: center; font-size: clamp(1.4rem, 4.2vw, 2.55rem);
+    cursor: pointer; user-select: none; position: relative; transition: background-color 120ms ease;
+  }
+  .sq.light { background: #263442; }
+  .sq.dark { background: #141c24; }
+  .sq.sel { background: rgba(224,107,79,0.52) !important; }
+  .sq.last { box-shadow: inset 0 0 0 2px rgba(255,227,106,0.65); }
+  .sq.hint::after { content: ''; width: 26%; height: 26%; border-radius: 50%; background: rgba(131,193,103,0.75); position: absolute; }
+  .sq-coord { position: absolute; font-family: var(--mono); font-size: 0.62rem; color: rgba(250,249,245,0.36); pointer-events: none; }
+  .sq-coord.file { right: 4px; bottom: 2px; }
+  .sq-coord.rank { left: 4px; top: 2px; }
+  .piece-w { color: #faf9f5; text-shadow: 0 2px 6px rgba(0,0,0,0.75); }
+  .piece-b { color: #7ccce2; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+  .arrow-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .scan-laser {
+    position: absolute; left: 0; right: 0; height: 4px; background: var(--blue);
+    box-shadow: 0 0 18px 4px rgba(88,196,221,0.8); top: 0; opacity: 0; pointer-events: none;
+  }
+  .scan-laser.active { animation: sweep 1.1s ease-in-out forwards; }
+  @keyframes sweep { 0% { top: 0%; opacity: 1; } 90% { top: 98%; opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  .lens-status { margin-top: 0.85rem; display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 0.78rem; color: var(--ink); gap: 0.5rem; flex-wrap: wrap; }
+
+  /* Controls Panel */
+  .panel { background: var(--elev); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; display: flex; flex-direction: column; gap: 1.15rem; }
+  .panel h2 { margin: 0; font-family: var(--mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .asr-row { display: flex; gap: 0.5rem; }
+  input[type="text"] {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--ink);
+    padding: 0.65rem 0.85rem; border-radius: 8px; font-family: var(--mono); font-size: 0.86rem;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--blue); }
+  button {
+    font-family: var(--sans); font-size: 0.84rem; font-weight: 500; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--sub); color: var(--ink); padding: 0.58rem 0.9rem; cursor: pointer;
+    transition: border-color 140ms, background-color 140ms;
+  }
+  button:hover { border-color: rgba(243,241,235,0.35); background: #2a2a26; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #ec7b5f; border-color: #ec7b5f; }
+  .btn-cyan { border-color: rgba(88,196,221,0.45); color: var(--blue); }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip { font-family: var(--mono); font-size: 0.74rem; padding: 0.34rem 0.62rem; border-radius: 6px; background: var(--bg); }
+  .chip.bad { border-color: rgba(252,98,85,0.45); color: var(--red); }
+  .trace-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 0.85rem; font-family: var(--mono); font-size: 0.78rem; line-height: 1.6; min-height: 76px;
+  }
+  .trace-ok { color: var(--green); }
+  .trace-err { color: var(--red); }
+  .trace-muted { color: var(--muted); }
+  .moves-list { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); max-height: 92px; overflow-y: auto; line-height: 1.65; }
+  .row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="back">← matthewlandonyin.com</a>
+  <div class="title-wrap"><h1>Glasses Chess · Lens Simulator</h1></div>
+  <span class="badge">Client-Side · moveparser.js + AI</span>
+</header>
+
+<main>
+  <section class="lens-bezel">
+    <div class="lens-top">
+      <span><span class="lens-dot"></span>META RAY-BAN DISPLAY · WAVEGUIDE HUD</span>
+      <span id="turnBadge">WHITE TO MOVE</span>
+    </div>
+    <div class="board-wrap">
+      <div id="board" class="board-grid"></div>
+      <svg id="arrowSvg" class="arrow-svg" viewBox="0 0 800 800">
+        <defs>
+          <marker id="ah" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+            <polygon points="0 0, 6 3, 0 6" fill="#ffe36a" />
+          </marker>
+        </defs>
+        <line id="arrowLine" x1="0" y1="0" x2="0" y2="0" stroke="#ffe36a" stroke-width="16" stroke-linecap="round" marker-end="url(#ah)" opacity="0" />
+      </svg>
+      <div id="scanLaser" class="scan-laser"></div>
+    </div>
+    <div class="lens-status">
+      <span id="statusText">Say a move (e.g. "night f3") or click two squares.</span>
+      <span id="fenOut" style="color:var(--muted);font-size:0.7rem;"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div>
+      <h2>1 · Spoken / Noisy ASR Move Parser</h2>
+      <div class="asr-row" style="margin-top:0.55rem;">
+        <input id="asrInput" type="text" placeholder='Try "night f3", "before", "seesaw", "e4"...' />
+        <button id="asrSubmit" class="btn-primary">Parse</button>
+        <button id="micBtn" title="Use browser speech recognition">🎤</button>
+      </div>
+      <div class="chips" style="margin-top:0.65rem;">
+        <button class="chip" data-say="e4">"e4"</button>
+        <button class="chip" data-say="night f3">"night f3"</button>
+        <button class="chip" data-say="before">"before" → b4</button>
+        <button class="chip" data-say="seesaw">"seesaw" → c4</button>
+        <button class="chip" data-say="detour">"detour" → d2</button>
+        <button class="chip" data-say="castle kingside">"castle kingside"</button>
+        <button class="chip bad" data-say="night f9">"night f9" (illegal)</button>
+      </div>
+    </div>
+
+    <div>
+      <h2>Parser Trace (Homophones × chess.js Legal Moves)</h2>
+      <div id="traceBox" class="trace-box" style="margin-top:0.5rem;">
+        <span class="trace-muted">Waiting for voice or board input...</span>
+      </div>
+    </div>
+
+    <div>
+      <h2>2 · Physical Board Scan Simulation</h2>
+      <div class="row-actions" style="margin-top:0.55rem;">
+        <button id="scanBtn" class="btn-cyan">Simulate Board Scan → Best-Move Arrow</button>
+        <button id="hintBtn">Show Best-Move Arrow</button>
+        <button id="resetBtn">New Game</button>
+      </div>
+    </div>
+
+    <div>
+      <h2>Move Log</h2>
+      <div id="movesList" class="moves-list" style="margin-top:0.45rem;">No moves yet.</div>
+    </div>
+  </section>
+</main>
+
+<script src="./engine.bundle.js"></script>
+<script>
+const { Chess, parseMove, bestMove } = window.GlassesChessEngine;
+const UNICODE = { wp:'♙', wn:'♘', wb:'♗', wr:'♖', wq:'♕', wk:'♔', bp:'♟', bn:'♞', bb:'♝', br:'♜', bq:'♛', bk:'♚' };
+const FILES = 'abcdefgh';
+const SCAN_PRESETS = [
+  { name: 'Italian Tactical Fork', fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 4' },
+  { name: 'Queen’s Gambit Tension', fen: 'rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4' },
+  { name: 'Sicilian Najdorf Midgame', fen: 'r2qkb1r/1p1bpppp/p1np1n2/8/3NP3/2N1BP2/PPP3PP/R2QKB1R w KQkq - 1 8' },
+];
+let scanIdx = 0;
+let chess = new Chess();
+let selectedSq = null;
+let lastMove = null;
+let arrowMove = null;
+
+const boardEl = document.getElementById('board');
+const arrowLine = document.getElementById('arrowLine');
+const traceBox = document.getElementById('traceBox');
+const statusText = document.getElementById('statusText');
+const turnBadge = document.getElementById('turnBadge');
+const fenOut = document.getElementById('fenOut');
+const movesList = document.getElementById('movesList');
+const asrInput = document.getElementById('asrInput');
+const scanLaser = document.getElementById('scanLaser');
+
+function sqCenter(sq) {
+  const f = FILES.indexOf(sq[0]);
+  const r = 8 - parseInt(sq[1], 10);
+  return { x: f * 100 + 50, y: r * 100 + 50 };
+}
+
+function drawArrow(mv) {
+  if (!mv) { arrowLine.setAttribute('opacity', '0'); return; }
+  const a = sqCenter(mv.from), b = sqCenter(mv.to);
+  arrowLine.setAttribute('x1', a.x); arrowLine.setAttribute('y1', a.y);
+  arrowLine.setAttribute('x2', b.x); arrowLine.setAttribute('y2', b.y);
+  arrowLine.setAttribute('opacity', '0.92');
+}
+
+function render() {
+  boardEl.innerHTML = '';
+  const legalTargets = selectedSq
+    ? new Set(chess.moves({ square: selectedSq, verbose: true }).map(m => m.to))
+    : new Set();
+  const grid = chess.board();
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const sq = FILES[c] + (8 - r);
+      const cell = document.createElement('div');
+      cell.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+      if (selectedSq === sq) cell.classList.add('sel');
+      if (lastMove && (lastMove.from === sq || lastMove.to === sq)) cell.classList.add('last');
+      if (legalTargets.has(sq)) cell.classList.add('hint');
+      const p = grid[r][c];
+      if (p) {
+        const span = document.createElement('span');
+        span.className = p.color === 'w' ? 'piece-w' : 'piece-b';
+        span.textContent = UNICODE[p.color + p.type];
+        cell.appendChild(span);
+      }
+      if (r === 7) { const f = document.createElement('span'); f.className = 'sq-coord file'; f.textContent = FILES[c]; cell.appendChild(f); }
+      if (c === 0) { const rk = document.createElement('span'); rk.className = 'sq-coord rank'; rk.textContent = 8 - r; cell.appendChild(rk); }
+      cell.onclick = () => onSquareClick(sq);
+      boardEl.appendChild(cell);
+    }
+  }
+  drawArrow(arrowMove);
+  turnBadge.textContent = chess.isGameOver()
+    ? (chess.isCheckmate() ? 'CHECKMATE' : 'DRAW')
+    : (chess.turn() === 'w' ? 'WHITE TO MOVE' : 'ENGINE THINKING...');
+  fenOut.textContent = chess.fen().split(' ')[0];
+  const hist = chess.history();
+  movesList.textContent = hist.length
+    ? hist.map((m, i) => (i % 2 === 0 ? Math.floor(i / 2) + 1 + '. ' + m : m)).join(' ')
+    : 'No moves yet.';
+}
+
+function engineReply() {
+  if (chess.isGameOver() || chess.turn() !== 'b') return;
+  setTimeout(() => {
+    const mv = bestMove(chess.fen(), 2);
+    if (mv) {
+      const played = chess.move({ from: mv.from, to: mv.to, promotion: mv.promotion || 'q' });
+      lastMove = played;
+      arrowMove = played;
+      statusText.textContent = 'Engine replied: ' + played.san;
+    }
+    render();
+  }, 240);
+}
+
+function onSquareClick(sq) {
+  if (chess.isGameOver() || chess.turn() !== 'w') return;
+  if (selectedSq) {
+    const legal = chess.moves({ square: selectedSq, verbose: true }).find(m => m.to === sq);
+    if (legal) {
+      const played = chess.move({ from: legal.from, to: legal.to, promotion: 'q' });
+      selectedSq = null; lastMove = played; arrowMove = null;
+      traceBox.innerHTML = `<div class="trace-ok">✓ Board swipe/pinch: ${played.from} → ${played.to} (${played.san})</div>`;
+      statusText.textContent = 'You played: ' + played.san;
+      render();
+      engineReply();
+      return;
+    }
+  }
+  const p = chess.get(sq);
+  selectedSq = (p && p.color === 'w') ? sq : null;
+  render();
+}
+
+function submitAsr(raw) {
+  const txt = (raw || '').trim();
+  if (!txt) return;
+  const res = parseMove(chess, txt);
+  if (res.ok && res.move) {
+    const played = chess.move(res.move);
+    selectedSq = null; lastMove = played; arrowMove = null;
+    traceBox.innerHTML = `<div class="trace-muted">Input ASR: "${txt}"</div>`
+      + `<div class="trace-ok">✓ Legal-move match: ${played.san} (${played.from} → ${played.to})${res.fuzzy ? ' [fuzzy]' : ''}</div>`;
+    statusText.textContent = `Heard "${txt}" → played ${played.san}`;
+    render();
+    engineReply();
+  } else {
+    traceBox.innerHTML = `<div class="trace-muted">Input ASR: "${txt}"</div>`
+      + `<div class="trace-err">✕ Blocked (${res.reason}): ${res.say || 'No legal move matches.'}</div>`;
+    statusText.textContent = res.say || 'Rejected illegal/unparsed utterance.';
+  }
+}
+
+document.getElementById('asrSubmit').onclick = () => { submitAsr(asrInput.value); asrInput.value = ''; };
+asrInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { submitAsr(asrInput.value); asrInput.value = ''; } });
+document.querySelectorAll('.chip').forEach(btn => {
+  btn.onclick = () => { asrInput.value = btn.dataset.say; submitAsr(btn.dataset.say); };
+});
+
+document.getElementById('hintBtn').onclick = () => {
+  if (chess.isGameOver()) return;
+  const mv = bestMove(chess.fen(), 3);
+  if (mv) {
+    arrowMove = mv;
+    traceBox.innerHTML = `<div class="trace-ok">★ Engine recommendation: ${mv.san} (${mv.from} → ${mv.to})</div>`;
+    statusText.textContent = `Best-move arrow drawn: ${mv.san}`;
+    render();
+  }
+};
+
+document.getElementById('scanBtn').onclick = () => {
+  const preset = SCAN_PRESETS[scanIdx++ % SCAN_PRESETS.length];
+  scanLaser.classList.remove('active');
+  void scanLaser.offsetWidth;
+  scanLaser.classList.add('active');
+  chess = new Chess(preset.fen);
+  selectedSq = null; lastMove = null; arrowMove = null;
+  statusText.textContent = `Scanning "${preset.name}"...`;
+  render();
+  setTimeout(() => {
+    const mv = bestMove(chess.fen(), 3);
+    arrowMove = mv;
+    traceBox.innerHTML = `<div class="trace-muted">Scanned position: ${preset.name}</div>`
+      + `<div class="trace-muted">FEN: ${preset.fen}</div>`
+      + `<div class="trace-ok">✓ Legal position verified → Best-move arrow: ${mv ? mv.san + ' (' + mv.from + ' → ' + mv.to + ')' : 'N/A'}</div>`;
+    statusText.textContent = mv ? `Scan complete → Best move: ${mv.san}` : 'Scan complete';
+    render();
+  }, 700);
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  chess = new Chess(); selectedSq = null; lastMove = null; arrowMove = null;
+  traceBox.innerHTML = '<span class="trace-muted">New game started. Try a spoken move or click a piece.</span>';
+  statusText.textContent = 'White to move.';
+  render();
+};
+
+document.getElementById('micBtn').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { traceBox.innerHTML = '<div class="trace-err">Web Speech API unavailable in this browser — type a move or click a chip above!</div>'; return; }
+  const rec = new SR();
+  rec.lang = 'en-US'; rec.interimResults = false;
+  statusText.textContent = 'Listening for spoken move...';
+  rec.onresult = (ev) => { const spoken = ev.results[0][0].transcript; asrInput.value = spoken; submitAsr(spoken); };
+  rec.onerror = () => { statusText.textContent = 'Speech capture cancelled.'; };
+  rec.start();
+};
+
+render();
+</script>
+</body>
+</html>

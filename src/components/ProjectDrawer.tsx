@@ -161,7 +161,7 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
         {project.videoUrl && (
           <div className="drawer-section">
             <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Play size={13} /> Explainer Episode (1080p · 60fps)
+              <Play size={13} /> Explainer Episode (1080p)
             </h3>
             <div className="drawer-video-wrap">
               <video

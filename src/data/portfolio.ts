@@ -112,6 +112,84 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
     updatedAt: UPDATED_AT
   },
   {
+    id: 'glasses-chess',
+    slug: 'glasses-chess',
+    title: 'Glasses Chess',
+    tagline:
+      'Hands-free voice chess and physical board scanner for Meta Ray-Ban Display — with live lens simulator and 3D explainer video.',
+    summary:
+      'Meta’s Ray-Ban Display Web App runtime has zero microphone, zero audio output, and zero camera access. Glasses Chess bridges both gaps: a companion phone browser streams speech from the glasses’ Bluetooth mic over WebSockets to a Node server running chess.js and Stockfish 18 while speaking replies back into the temple speakers, and a native iPhone app (Meta Device Access Toolkit) scans real wooden boards through the glasses camera via Claude Vision to project the best-move arrow directly into your lens.',
+    architecture:
+      'Two independent pipelines serving the glasses waveguide HUD: (1) continuous Bluetooth ASR relayed to a homophone-normalizing move parser that intersects noisy speech ("before" → b4, "detour" → d2, "seesaw" → c4) strictly against legal chess.js moves before querying Stockfish 18, plus phone-free Meta dictation and swipe-pinch cursor fallbacks; (2) native iOS camera capture → Claude Vision 64-square FEN parser → Stockfish 18 best-move arrow overlay.',
+    highlights: [
+      'Live client-side Meta Ray-Ban Display lens simulator running the real fuzzy ASR homophone parser, interactive swipe-pinch board, and simulated physical board scan.',
+      'Never trusts raw speech recognition: normalizes ASR homophones and intersects strictly against chess.js legal moves so illegal parses never slip through.',
+      'Accompanied by a 1080p 3Blue1Brown-style 3D Three.js explainer walking through the sealed lens paradox, two-device voice relay, legal-move sieve, and board scan pipeline.'
+    ],
+    year: '2026',
+    category: 'Hardware & Wearables',
+    stack: ['JavaScript', 'Smart Glasses', 'Stockfish 18', 'Claude Vision'],
+    featured: true,
+    sortOrder: 3,
+    visibility: 'private',
+    status: 'Live Demo · 3D Video',
+    repoUrl: '',
+    liveUrl: '/demos/glasses-chess/index.html',
+    coverImage: '/images/cover_glasses_chess.jpg',
+    videoUrl: '/media/glasses-chess/GlassesChess_3D_Episode.mp4',
+    videoPoster: '/media/glasses-chess/episode_poster.png',
+    videoCaption:
+      'Inside Glasses Chess — 1080p 3D Three.js explainer covering the sealed Web App runtime, two-device Bluetooth voice relay, homophone × legal-move filter, phone-free fallbacks, and physical board scanning (1:46).',
+    videoChapters: [
+      { time: 0.0, label: '0:00', title: 'The Sealed Lens Paradox' },
+      { time: 18.32, label: '0:18', title: 'Two-Device Voice Relay' },
+      { time: 38.94, label: '0:39', title: 'Fuzzy ASR × Legal Filter' },
+      { time: 59.9, label: '1:00', title: 'Phone-Free Fallbacks' },
+      { time: 75.1, label: '1:15', title: 'Board Scan → Best Move' },
+      { time: 96.66, label: '1:37', title: 'Eyes Up, Hands Free' }
+    ],
+    updatedAt: UPDATED_AT
+  },
+  {
+    id: 'glasses-poker',
+    slug: 'glasses-poker',
+    title: 'Glasses Poker (GTO HUD)',
+    tagline:
+      'Real-time heads-up poker GTO HUD for Meta Ray-Ban Display with automatic card vision, 6M hands/s evaluator, and exact 2–30bb Nash tables — with live lens simulator and 3D explainer.',
+    summary:
+      'Peel two hole cards at a heads-up table and the optimal mixed strategy floats right inside your Meta Ray-Ban Display lens — color-coded red to bet/raise, green to call/check, and blue to fold. A companion iPhone app streams the glasses camera with smart frame gating into Claude Vision and an evidence-scored temporal tracker, feeding a fast GTO engine that pushes live equity and mixed frequencies over Server-Sent Events.',
+    architecture:
+      'Frame-gated camera capture separates peeled near-lens hole cards from the mid-table board row while ignoring the deck and opponent hands. An evidence-scored temporal tracker (low = 0, medium = +1, high = +2, ACCEPT = 2) enforces monotonic flop→turn→river growth and clean two-confirmation hand resets. Under 20bb, lookups hit exact fictitious-play Push/Fold Nash equilibria (169×169 equity matrix, 166 KB); deeper and postflop, a 6M hands/s 7-card evaluator narrows opponent ranges and computes Monte Carlo / exact river equity against pot odds.',
+    highlights: [
+      'Live client-side Meta Ray-Ban GTO HUD simulator running the real 6M hands/s evaluator, natural dictation parser, postflop advisor, and interactive 13×13 Push/Fold Nash heatmap.',
+      'Exact 2–30bb fictitious-play Nash equilibrium tables (10bb: SB shoves 57.9%, BB calls 37.2%) computed from 12,000 samples per matchup in 166 KB.',
+      'Includes a 1080p 3Blue1Brown-style 3D Three.js explainer covering frame-gated vision separation, temporal evidence buckets, the 3D 169-hand Nash surface, and postflop range narrowing.'
+    ],
+    year: '2026',
+    category: 'Hardware & Wearables',
+    stack: ['JavaScript', 'Smart Glasses', 'Nash Equilibrium', 'Claude Vision'],
+    featured: true,
+    sortOrder: 4,
+    visibility: 'private',
+    status: 'Live Demo · 3D Video',
+    repoUrl: '',
+    liveUrl: '/demos/glasses-poker/index.html',
+    coverImage: '/images/cover_glasses_poker.jpg',
+    videoUrl: '/media/glasses-poker/GlassesPoker_3D_Episode.mp4',
+    videoPoster: '/media/glasses-poker/episode_poster.png',
+    videoCaption:
+      'Inside Glasses Poker — 1080p 3D Three.js explainer covering frame-gated card vision, temporal evidence tracking, the 169×169 Push/Fold Nash surface, and 6M hands/s postflop range narrowing (2:04).',
+    videoChapters: [
+      { time: 0.0, label: '0:00', title: 'Real-Time Nash in a Lens' },
+      { time: 20.73, label: '0:21', title: 'Frame-Gated Vision Split' },
+      { time: 41.92, label: '0:42', title: 'Evidence-Scored Tracker' },
+      { time: 63.99, label: '1:04', title: '169×169 & 10bb Nash' },
+      { time: 90.41, label: '1:30', title: '6M Hands/s Postflop' },
+      { time: 112.09, label: '1:52', title: 'SSE Stream to Lens' }
+    ],
+    updatedAt: UPDATED_AT
+  },
+  {
     id: 'flock',
     slug: 'flock',
     title: 'Flock',
@@ -130,39 +208,12 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
     category: 'Applied AI & Voice',
     stack: ['Next.js', 'TypeScript', 'Supabase', 'Claude Vision'],
     featured: true,
-    sortOrder: 1,
+    sortOrder: 5,
     visibility: 'public',
     status: 'Live Web App',
     repoUrl: 'https://github.com/mlyin/flock',
     liveUrl: 'https://sellonflock.com',
     coverImage: '/images/cover_flock.jpg',
-    updatedAt: UPDATED_AT
-  },
-  {
-    id: 'glasses-chess',
-    slug: 'glasses-chess',
-    title: 'Glasses Chess',
-    tagline:
-      'Hands-free voice chess built for Meta Ray-Ban Display smart glasses.',
-    summary:
-      'An ambient wearable chess interface designed specifically for Meta Ray-Ban Display glasses. Players speak natural algebraic moves to play solo against Stockfish or compete head-to-head in two-player matches without pulling out a phone or looking down at a screen.',
-    architecture:
-      'Voice-first move parser and state manager synchronized with a Stockfish evaluation engine and glanceable visual/audio board feedback tuned for smart-glasses display constraints.',
-    highlights: [
-      'Supports both solo games against Stockfish and real-time two-player matches.',
-      'Voice-first move input with disambiguation and spoken board-state feedback.',
-      'Engineered for low-friction, eyes-up interaction on wearable display optics.'
-    ],
-    year: '2026',
-    category: 'Hardware & Wearables',
-    stack: ['JavaScript', 'Smart Glasses', 'Voice UI', 'Stockfish'],
-    featured: true,
-    sortOrder: 2,
-    visibility: 'private',
-    status: 'Private Build',
-    repoUrl: '',
-    liveUrl: '',
-    coverImage: '/images/cover_glasses_chess.jpg',
     updatedAt: UPDATED_AT
   },
   {

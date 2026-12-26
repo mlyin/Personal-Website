@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Glasses Poker (GTO HUD) — Meta Ray-Ban Display Lens Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #111110; --elev: #181816; --sub: #20201d; --ink: #f3f1eb; --muted: #8f8c82;
+    --border: rgba(243,241,235,0.12); --accent: #e06b4f; --blue: #58c4dd; --gold: #ffe36a; --green: #83c167; --red: #fc6255;
+    --serif: 'Newsreader', Georgia, serif; --sans: 'Inter', system-ui, sans-serif; --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); min-height: 100vh; }
+  header { border-bottom: 1px solid var(--border); padding: 0.9rem 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .back { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  h1 { margin: 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 400; }
+  .badge { font-family: var(--mono); font-size: 0.72rem; color: var(--green); border: 1px solid rgba(131,193,103,0.4); padding: 0.2rem 0.55rem; border-radius: 99px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 1.65rem 1.25rem 3rem; display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+  @media (min-width: 920px) { main { grid-template-columns: 1.05fr 0.95fr; align-items: start; } }
+
+  /* Simulated Meta Ray-Ban Waveguide Lens HUD */
+  .lens-bezel {
+    background: radial-gradient(circle at 25% 15%, #15232b, #080b0f 75%);
+    border: 2px solid rgba(88,196,221,0.36);
+    border-radius: 26px;
+    padding: 1.35rem;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.6), inset 0 0 42px rgba(88,196,221,0.08);
+    display: flex; flex-direction: column; gap: 1rem;
+  }
+  .lens-top { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 0.74rem; color: var(--blue); }
+  .lens-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; box-shadow: 0 0 8px var(--green); }
+  .cards-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  .card-group { display: flex; align-items: center; gap: 0.45rem; }
+  .group-lbl { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-right: 0.25rem; }
+  .pcard {
+    width: 48px; height: 66px; border-radius: 7px; background: #faf8f2; color: #16181c;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: Georgia, serif; font-weight: 700; font-size: 1.15rem; line-height: 1.05;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .pcard.red { color: #d63628; }
+  .pcard.empty { background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.2); color: var(--muted); font-size: 0.85rem; }
+  .hud-action { font-family: var(--serif); font-size: clamp(1.9rem, 3.6vw, 2.55rem); line-height: 1.05; letter-spacing: -0.02em; }
+  .freq-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,0.08); }
+  .freq-seg { display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 0.7rem; font-weight: 600; color: #090b0d; white-space: nowrap; overflow: hidden; }
+  .hud-sub { font-family: var(--mono); font-size: 0.82rem; color: var(--ink); }
+  .hud-note { font-size: 0.88rem; color: var(--muted); line-height: 1.55; }
+  .hud-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); border-top: 1px solid rgba(255,255,255,0.1); padding-top: 0.7rem; }
+
+  .panel { background: var(--elev); border: 1px solid var(--border); border-radius: 14px; padding: 1.2rem; display: flex; flex-direction: column; gap: 1.05rem; }
+  .panel h2 { margin: 0; font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .say-row { display: flex; gap: 0.5rem; }
+  input[type="text"] {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--ink);
+    padding: 0.62rem 0.85rem; border-radius: 8px; font-family: var(--mono); font-size: 0.84rem;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--blue); }
+  button {
+    font-family: var(--sans); font-size: 0.8rem; font-weight: 500; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--sub); color: var(--ink); padding: 0.45rem 0.75rem; cursor: pointer;
+  }
+  button:hover { border-color: rgba(243,241,235,0.35); }
+  button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip { font-family: var(--mono); font-size: 0.72rem; padding: 0.32rem 0.58rem; background: var(--bg); }
+  .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  input[type="range"] { accent-color: var(--accent); flex: 1; min-width: 140px; }
+
+  /* 13x13 Nash Equilibrium Heatmap */
+  .matrix-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+  .matrix-grid {
+    display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px;
+    background: var(--bg); padding: 4px; border-radius: 8px; border: 1px solid var(--border);
+  }
+  .mcell {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: clamp(0.48rem, 0.9vw, 0.66rem); border-radius: 2px;
+    cursor: pointer; user-select: none; color: rgba(250,249,245,0.9);
+  }
+  .mcell.cur { outline: 2px solid var(--gold); z-index: 2; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="back">← matthewlandonyin.com</a>
+  <h1>Glasses Poker · GTO HUD Simulator</h1>
+  <span class="badge">Client-Side · 6M hands/s + 169×169 Nash</span>
+</header>
+
+<main>
+  <div style="display:flex;flex-direction:column;gap:1.25rem;">
+    <section class="lens-bezel">
+      <div class="lens-top">
+        <span><span class="lens-dot"></span>META RAY-BAN DISPLAY · GTO HUD</span>
+        <span id="spotTag">BTN · 10bb · PREFLOP</span>
+      </div>
+
+      <div class="cards-row">
+        <div class="card-group">
+          <span class="group-lbl">Hole</span>
+          <div id="holeCards" class="card-group"></div>
+        </div>
+        <div class="card-group">
+          <span class="group-lbl">Board</span>
+          <div id="boardCards" class="card-group"></div>
+        </div>
+      </div>
+
+      <div id="hudAction" class="hud-action" style="color:var(--red);">SHOVE 100%</div>
+      <div id="freqBar" class="freq-bar"></div>
+      <div id="hudSub" class="hud-sub"></div>
+      <div id="hudNote" class="hud-note"></div>
+      <div class="hud-meta">
+        <span id="hudHandClass">AKs</span>
+        <span id="hudSpeed">Computed in 0 ms</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="matrix-head">
+        <h2>13×13 Push/Fold Nash Equilibrium (<span id="nashStackLbl">10bb</span>)</h2>
+        <div class="ctrl-row">
+          <button id="viewSb" class="active">SB Shove</button>
+          <button id="viewBb">BB Call</button>
+        </div>
+      </div>
+      <div id="nashGrid" class="matrix-grid"></div>
+      <div id="nashSummary" style="font-family:var(--mono);font-size:0.75rem;color:var(--muted);"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div>
+      <h2>1 · Dictation / Natural Language Spot Parser</h2>
+      <div class="say-row" style="margin-top:0.5rem;">
+        <input id="sayInput" type="text" placeholder='e.g. "ace king suited on the button 10bb"' />
+        <button id="sayBtn" class="btn-primary">Apply</button>
+      </div>
+      <div class="chips" style="margin-top:0.6rem;">
+        <button class="chip" data-say="ace king suited on the button 10bb">AKs · BTN 10bb</button>
+        <button class="chip" data-say="pocket sevens big blind 12bb all in">77 · BB 12bb vs Jam</button>
+        <button class="chip" data-say="king queen suited button 100bb flop king nine three rainbow he bets half pot">KQs · Flop K93 vs ½ pot</button>
+        <button class="chip" data-say="ace five suited big blind 40bb facing a raise">A5s · BB 40bb vs Raise</button>
+        <button class="chip" data-say="queen jack offsuit button 8bb first in">QJo · BTN 8bb Nash</button>
+        <button class="chip" data-say="turn queen of clubs">+ Turn Q♣</button>
+      </div>
+      <div id="recogLog" style="font-family:var(--mono);font-size:0.74rem;color:var(--blue);margin-top:0.5rem;min-height:1.1rem;"></div>
+    </div>
+
+    <div>
+      <h2>2 · Position &amp; Effective Stack</h2>
+      <div class="ctrl-row" style="margin-top:0.55rem;">
+        <button id="posBtn" class="active">BTN / SB</button>
+        <button id="posBb">BB</button>
+        <input id="stackSlider" type="range" min="2" max="100" value="10" />
+        <span id="stackVal" style="font-family:var(--mono);font-size:0.84rem;min-width:44px;text-align:right;">10bb</span>
+      </div>
+    </div>
+
+    <div>
+      <h2>3 · Action Node / Facing Bet</h2>
+      <div id="actionChips" class="chips" style="margin-top:0.55rem;"></div>
+    </div>
+
+    <div>
+      <h2>4 · Pot Type (Postflop Range Context)</h2>
+      <div id="potChips" class="chips" style="margin-top:0.55rem;"></div>
+    </div>
+
+    <div>
+      <h2>5 · Quick Board Presets</h2>
+      <div class="chips" style="margin-top:0.55rem;">
+        <button class="chip" id="clrBoard">Preflop Only</button>
+        <button class="chip" data-board="Kd,9c,3s">Flop K♦ 9♣ 3♠</button>
+        <button class="chip" data-board="Kd,9c,3s,Qc">Turn Q♣</button>
+        <button class="chip" data-board="Kd,9c,3s,Qc,2s">River 2♠</button>
+      </div>
+    </div>
+
+    <div style="font-family:var(--mono);font-size:0.73rem;color:var(--muted);line-height:1.6;border-top:1px solid var(--border);padding-top:0.75rem;">
+      Click any cell in the 13×13 Nash heatmap on the left to test that hand immediately in the lens HUD. Colors match the real Meta Ray-Ban HUD: <span style="color:var(--red)">Red = Bet/Raise/Shove</span> · <span style="color:var(--green)">Green = Call/Check</span> · <span style="color:var(--blue)">Blue = Fold</span>.
+    </div>
+  </section>
+</main>
+
+<script src="./engine.bundle.js"></script>
+<script>
+const { C, A, tables } = window.GlassesPokerEngine;
+const SUIT_SYM = { s: '♠', h: '♥', d: '♦', c: '♣' };
+const RANKS = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+
+let state = { hole: ['As', 'Ks'], board: [], pos: 'btn', stack: 10, node: 'first', potType: 'srp', facing: 'none' };
+let nashSide = 'push'; // 'push' (SB) or 'call' (BB)
+
+function actColor(actionLabel) {
+  const s = (actionLabel || '').toLowerCase();
+  if (/fold/.test(s)) return '#58c4dd';
+  if (/call|check/.test(s)) return '#83c167';
+  return '#fc6255';
+}
+
+function renderCardEl(code) {
+  const el = document.createElement('div');
+  if (!code) { el.className = 'pcard empty'; el.textContent = '?'; return el; }
+  const r = code[0] === 'T' ? '10' : code[0];
+  const s = code[1];
+  el.className = 'pcard' + (s === 'h' || s === 'd' ? ' red' : '');
+  el.innerHTML = `<div>${r}</div><div>${SUIT_SYM[s] || s}</div>`;
+  return el;
+}
+
+function renderNash(curIdx) {
+  const bb = Math.max(2, Math.min(30, state.stack));
+  document.getElementById('nashStackLbl').textContent = bb + 'bb';
+  const entry = tables.pushfold[String(bb)] || tables.pushfold['10'];
+  const arr = entry[nashSide];
+  const grid = document.getElementById('nashGrid');
+  grid.innerHTML = '';
+
+  // Map (row, col) -> class index
+  const map = new Array(169);
+  C.CLASSES.forEach((cls) => {
+    const rHi = 12 - cls.hi, rLo = 12 - cls.lo;
+    const r = cls.suited || cls.pair ? rHi : rLo;
+    const c = cls.suited || cls.pair ? rLo : rHi;
+    map[r * 13 + c] = cls;
+  });
+
+  let weighted = 0;
+  for (let k = 0; k < 169; k++) {
+    const cls = map[k];
+    const freq = arr[cls.idx] || 0;
+    weighted += freq * cls.combos;
+    const cell = document.createElement('div');
+    cell.className = 'mcell' + (cls.idx === curIdx ? ' cur' : '');
+    cell.textContent = cls.label;
+    if (freq > 0.05) {
+      const rgb = nashSide === 'push' ? '252,98,85' : '131,193,103';
+      cell.style.background = `rgba(${rgb}, ${(0.18 + 0.72 * freq).toFixed(2)})`;
+    } else {
+      cell.style.background = 'rgba(255,255,255,0.04)';
+      cell.style.color = 'rgba(250,249,245,0.35)';
+    }
+    cell.title = `${cls.label}: ${Math.round(freq * 100)}% ${nashSide === 'push' ? 'SB Shove' : 'BB Call'} at ${bb}bb`;
+    cell.onclick = () => {
+      const r1 = RANKS[12 - cls.hi], r2 = RANKS[12 - cls.lo];
+      state.hole = cls.pair ? [r1 + 's', r2 + 'h'] : (cls.suited ? [r1 + 's', r2 + 's'] : [r1 + 's', r2 + 'h']);
+      state.board = [];
+      state.pos = nashSide === 'push' ? 'btn' : 'bb';
+      state.node = nashSide === 'push' ? 'first' : 'vsjam';
+      render();
+    };
+    grid.appendChild(cell);
+  }
+  const pctTotal = ((weighted / 1326) * 100).toFixed(1);
+  document.getElementById('nashSummary').textContent =
+    `${nashSide === 'push' ? 'SB Shove' : 'BB Call'} range at ${bb}bb: ${pctTotal}% of all 1,326 combos (exact fictitious-play Nash)`;
+}
+
+function render() {
+  const res = A.advise(state);
+  state = res.state;
+
+  // Cards
+  const holeEl = document.getElementById('holeCards');
+  holeEl.innerHTML = '';
+  for (let i = 0; i < 2; i++) holeEl.appendChild(renderCardEl(state.hole[i]));
+  const boardEl = document.getElementById('boardCards');
+  boardEl.innerHTML = '';
+  for (let i = 0; i < Math.max(3, state.board.length); i++) boardEl.appendChild(renderCardEl(state.board[i]));
+
+  document.getElementById('spotTag').textContent =
+    `${state.pos.toUpperCase()} · ${state.stack}bb · ${(res.street || 'preflop').toUpperCase()}`;
+
+  const actionEl = document.getElementById('hudAction');
+  const freqBar = document.getElementById('freqBar');
+  freqBar.innerHTML = '';
+
+  if (res.waiting) {
+    actionEl.textContent = res.waiting;
+    actionEl.style.color = 'var(--muted)';
+    document.getElementById('hudSub').textContent = '';
+    document.getElementById('hudNote').textContent = '';
+  } else {
+    const top = res.mix[0];
+    actionEl.textContent = `${top.label.toUpperCase()} ${Math.round(top.p * 100)}%`;
+    actionEl.style.color = actColor(top.label);
+    res.mix.forEach((m) => {
+      if (m.p < 0.01) return;
+      const seg = document.createElement('div');
+      seg.className = 'freq-seg';
+      seg.style.width = (m.p * 100).toFixed(1) + '%';
+      seg.style.background = actColor(m.label);
+      seg.textContent = m.p >= 0.16 ? `${m.label} ${Math.round(m.p * 100)}%` : '';
+      freqBar.appendChild(seg);
+    });
+    document.getElementById('hudSub').textContent = res.sub || '';
+    document.getElementById('hudNote').textContent = res.plan ? `${res.note} · ${res.plan}` : (res.note || '');
+    document.getElementById('hudHandClass').textContent = `${res.handClass || ''} · ${res.street || ''}`;
+    document.getElementById('hudSpeed').textContent = `Evaluated in ${res.ms} ms`;
+  }
+
+  // Controls sync
+  document.getElementById('posBtn').classList.toggle('active', state.pos === 'btn');
+  document.getElementById('posBb').classList.toggle('active', state.pos === 'bb');
+  document.getElementById('stackSlider').value = state.stack;
+  document.getElementById('stackVal').textContent = state.stack + 'bb';
+
+  const actWrap = document.getElementById('actionChips');
+  actWrap.innerHTML = '';
+  if (state.board.length === 0) {
+    res.options.nodes.forEach((n) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (state.node === n.key ? ' active' : '');
+      b.textContent = n.label;
+      b.onclick = () => { state.node = n.key; render(); };
+      actWrap.appendChild(b);
+    });
+  } else {
+    res.options.facing.forEach((f) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (state.facing === f.key ? ' active' : '');
+      b.textContent = f.label;
+      b.onclick = () => { state.facing = f.key; render(); };
+      actWrap.appendChild(b);
+    });
+  }
+
+  const potWrap = document.getElementById('potChips');
+  potWrap.innerHTML = '';
+  res.options.potTypes.forEach((pt) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (state.potType === pt.key ? ' active' : '');
+    b.textContent = pt.label;
+    b.onclick = () => { state.potType = pt.key; render(); };
+    potWrap.appendChild(b);
+  });
+
+  const curIdx = state.hole.length === 2 ? C.classOfCards(C.parseCard(state.hole[0]), C.parseCard(state.hole[1])) : -1;
+  renderNash(curIdx);
+}
+
+function applySpeech(text) {
+  const r = A.applyText(state, text);
+  state = r.state;
+  document.getElementById('recogLog').textContent = r.recognized.length
+    ? 'Parsed: ' + r.recognized.join(' · ')
+    : 'No tokens recognized — try e.g. "AKs btn 10bb"';
+  render();
+}
+
+document.getElementById('sayBtn').onclick = () => { const v = document.getElementById('sayInput').value; applySpeech(v); };
+document.getElementById('sayInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') applySpeech(e.target.value); });
+document.querySelectorAll('[data-say]').forEach(b => {
+  b.onclick = () => { document.getElementById('sayInput').value = b.dataset.say; applySpeech(b.dataset.say); };
+});
+document.getElementById('posBtn').onclick = () => { state.pos = 'btn'; render(); };
+document.getElementById('posBb').onclick = () => { state.pos = 'bb'; render(); };
+document.getElementById('stackSlider').oninput = (e) => { state.stack = Number(e.target.value); render(); };
+document.getElementById('viewSb').onclick = () => { nashSide = 'push'; document.getElementById('viewSb').classList.add('active'); document.getElementById('viewBb').classList.remove('active'); render(); };
+document.getElementById('viewBb').onclick = () => { nashSide = 'call'; document.getElementById('viewBb').classList.add('active'); document.getElementById('viewSb').classList.remove('active'); render(); };
+document.getElementById('clrBoard').onclick = () => { state.board = []; state.facing = 'none'; render(); };
+document.querySelectorAll('[data-board]').forEach(b => {
+  b.onclick = () => { state.board = b.dataset.board.split(','); render(); };
+});
+
+render();
+</script>
+</body>
+</html>
