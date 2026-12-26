@@ -289,15 +289,16 @@ function render() {
     document.getElementById('hudNote').textContent = '';
   } else {
     const top = res.mix[0];
-    actionEl.textContent = `${top.label.toUpperCase()} ${Math.round(top.p * 100)}%`;
+    actionEl.textContent = `${top.label.toUpperCase()} ${Math.round((top.freq ?? 0) * 100)}%`;
     actionEl.style.color = actColor(top.label);
     res.mix.forEach((m) => {
-      if (m.p < 0.01) return;
+      const f = m.freq ?? 0;
+      if (f < 0.01) return;
       const seg = document.createElement('div');
       seg.className = 'freq-seg';
-      seg.style.width = (m.p * 100).toFixed(1) + '%';
+      seg.style.width = (f * 100).toFixed(1) + '%';
       seg.style.background = actColor(m.label);
-      seg.textContent = m.p >= 0.16 ? `${m.label} ${Math.round(m.p * 100)}%` : '';
+      seg.textContent = f >= 0.16 ? `${m.label} ${Math.round(f * 100)}%` : '';
       freqBar.appendChild(seg);
     });
     document.getElementById('hudSub').textContent = res.sub || '';
