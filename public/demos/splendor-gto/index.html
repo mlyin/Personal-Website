@@ -276,7 +276,7 @@
     </div>
     <nav class="tabs">
       <button id="tab-demo" class="btn active" type="button">Live GTO Solver</button>
-      <button id="tab-video" class="btn" type="button">▶ 3b1b Video (3:10)</button>
+      <button id="tab-video" class="btn" type="button">▶ Base 4p Video (6:37)</button>
       <a class="btn" href="./explorer.html">Visual Math Sandbox</a>
       <a class="btn" href="/media/splendor-gto/Splendor_4P_Base_GTO_Solver_Guide.pdf" target="_blank" rel="noopener">📄 Base Game PDF</a>
       <a class="btn" href="/#project/splendor-gto-solver">← Portfolio</a>
@@ -384,8 +384,8 @@
   <!-- TAB 2: 3BLUE1BROWN-STYLE MANIM EPISODE -->
   <section id="view-video" class="video-stage hidden">
     <div class="video-frame">
-      <video id="ep-video" controls playsinline preload="metadata" poster="/media/splendor-gto/episode_poster.png">
-        <source src="/media/splendor-gto/Splendor_GTO_3Blue1Brown_Episode.mp4" type="video/mp4" />
+      <video id="ep-video" controls playsinline preload="metadata" poster="/media/splendor-gto/base_episode_poster.png">
+        <source src="/media/splendor-gto/Splendor_4P_Base_GTO_Explained.mp4" type="video/mp4" />
       </video>
     </div>
     <div class="chapters" id="video-chapters"></div>
@@ -400,13 +400,14 @@
     } from './solver-engine.js';
 
     const CHAPTERS = [
-      { t: 0.0, tag: '0:00', title: 'Hook: All 4 Expansions' },
-      { t: 11.45, tag: '0:11', title: 'I. 4-Player Simplex' },
-      { t: 38.20, tag: '0:38', title: 'II. Hidden Worlds' },
-      { t: 63.93, tag: '1:04', title: 'III. 4-Color IS-MCTS' },
-      { t: 89.34, tag: '1:29', title: 'IV. DCFR & GTO Mixing' },
-      { t: 119.02, tag: '1:59', title: 'V. Micro-Phases & Maxⁿ' },
-      { t: 159.62, tag: '2:40', title: 'VI. Rust × PyTorch Loop' },
+      { t: 0.0, tag: '0:00', title: 'Part 0 · Base 4p Rules' },
+      { t: 45.57, tag: '0:46', title: 'I. 4p Simplex & Kingmaking' },
+      { t: 110.02, tag: '1:50', title: 'II. Hidden Decks & Info Sets' },
+      { t: 144.12, tag: '2:24', title: 'III. Eval, Hoarding & Softmax' },
+      { t: 201.72, tag: '3:22', title: 'IV. 4-Color IS-MCTS & PUCT' },
+      { t: 255.65, tag: '4:16', title: 'V. DCFR / RM+ GTO Mixing' },
+      { t: 311.13, tag: '5:11', title: 'VI. Exact 15-VP Maxⁿ Endgames' },
+      { t: 343.87, tag: '5:44', title: 'VII. PyTorch ResNet & Loop' },
     ];
 
     let timeline = [];
