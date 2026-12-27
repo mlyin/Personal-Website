@@ -56,16 +56,16 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
     videoUrl: '/media/splendor-gto/Splendor_4P_Base_GTO_Explained.mp4',
     videoPoster: '/media/splendor-gto/base_episode_poster.png',
     videoCaption:
-      'How a 4-Player Base Splendor GTO Solver Thinks — 1080p 60fps Manim explainer covering every basic from scratch: classic 4p rules, 4p simplex & kingmaking, hidden decks & Information Sets, gem-hoarding & Softmax, 4-color IS-MCTS & PUCT, DCFR/RM+ mixing, exact 15-VP Maxⁿ endgames, and PyTorch self-play (6:37).',
+      'How a 4-Player Base Splendor GTO Solver Thinks — 1080p intuition-first Manim episode defining every unit, formula, and benchmark from scratch: classic 4p rules, 4p simplex & kingmaking, Information Sets, chess-style eval points, 1-vs-3 Greedy Bot Arena testing, Softmax odds doubling, 4-color IS-MCTS & PUCT, DCFR/RM+ mixing, exact 15-VP Maxⁿ endgames, and PyTorch self-play (10:36).',
     videoChapters: [
       { time: 0.0, label: '0:00', title: 'Part 0 · Base 4p Rules' },
-      { time: 45.57, label: '0:46', title: 'I. 4p Simplex & Kingmaking' },
-      { time: 110.02, label: '1:50', title: 'II. Hidden Decks & Info Sets' },
-      { time: 144.12, label: '2:24', title: 'III. Eval & Softmax' },
-      { time: 201.72, label: '3:22', title: 'IV. 4-Color IS-MCTS & PUCT' },
-      { time: 255.65, label: '4:16', title: 'V. DCFR / RM+ Mixing' },
-      { time: 311.13, label: '5:11', title: 'VI. Exact 15-VP Maxⁿ' },
-      { time: 343.87, label: '5:44', title: 'VII. PyTorch ResNet' }
+      { time: 53.77, label: '0:54', title: 'I. 4p Simplex & Kingmaking' },
+      { time: 128.3, label: '2:08', title: 'II. Hidden Decks & Info Sets' },
+      { time: 164.47, label: '2:44', title: 'III. Eval, Arena & Softmax' },
+      { time: 379.4, label: '6:19', title: 'IV. 4-Color IS-MCTS & PUCT' },
+      { time: 451.97, label: '7:32', title: 'V. DCFR / RM+ Mixing' },
+      { time: 520.63, label: '8:41', title: 'VI. Exact 15-VP Maxⁿ' },
+      { time: 566.93, label: '9:27', title: 'VII. PyTorch ResNet' }
     ],
     pdfUrl: '/media/splendor-gto/Splendor_4P_Base_GTO_Solver_Guide.pdf',
     pdfLabel: 'Read Base 4p Technical PDF',
