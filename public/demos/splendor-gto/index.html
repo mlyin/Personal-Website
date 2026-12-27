@@ -155,8 +155,27 @@
     .deck-slot {
       width: clamp(84px, 8.6vw, 104px); min-width: 80px; aspect-ratio: 5 / 7; flex-shrink: 0;
       position: relative; border-radius: 7px; overflow: hidden;
-      border: 1.5px solid var(--border); background: #0b101d;
+      border: 1.5px solid var(--border); background: #0b101d; transition: border-color 0.14s, box-shadow 0.14s, transform 0.14s;
     }
+    .deck-slot.hover-target, .market-card.hover-target {
+      border-color: var(--blue) !important;
+      box-shadow: 0 0 0 2px rgba(88, 196, 221, 0.55), 0 0 18px rgba(88, 196, 221, 0.65) !important;
+      transform: translateY(-2px);
+      z-index: 5;
+    }
+    .chip-btn.hover-target {
+      border-color: var(--blue) !important;
+      box-shadow: 0 0 0 3px rgba(88, 196, 221, 0.65), 0 0 14px rgba(88, 196, 221, 0.75) !important;
+      transform: translateY(-2px);
+    }
+    .slot-tag {
+      position: absolute; top: 3px; left: 50%; transform: translateX(-50%);
+      padding: 1px 4px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px; font-weight: 800; line-height: 1.2; letter-spacing: 0.2px;
+      background: rgba(7, 11, 19, 0.84); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.38); pointer-events: none; z-index: 2;
+    }
+    .deck-slot:hover .card-hover-actions { opacity: 1; }
     .deck-slot img { width: 100%; height: 100%; object-fit: contain; display: block; opacity: 0.9; }
     .deck-cnt {
       position: absolute; top: 5px; right: 5px; background: rgba(7,11,19,0.88); color: #fff;
@@ -427,7 +446,7 @@
       COLORS, COLOR_LABELS, SEAT_COLORS,
       loadCatalog, createNewGame, createPresetGame, cloneState,
       applyAction, legalActions, solveGTOBrowser, canAffordCard,
-      playerTotalPoints, playerTotalTokens, describeAction, actionKey, cardById
+      playerTotalPoints, playerTotalTokens, describeAction, actionKey, slotLabel, cardById
     } from './solver-engine.js';
 
     const CHAPTERS = [
@@ -564,6 +583,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'chip-btn';
+        btn.dataset.chip = String(c);
         const selCount = selectedGems.filter((x) => x === c).length;
         if (selCount > 0) btn.classList.add('selected');
         if (!isGold && (recChipMask & (1 << c))) btn.classList.add('coach-rec');
@@ -611,7 +631,16 @@
         row.className = 'tier-row' + (st.expansions.orient ? ' orient' : '');
         const deck = document.createElement('div');
         deck.className = 'deck-slot';
-        deck.innerHTML = `<img src="./cards/backs/tier${tier + 1}.jpg" alt="Tier ${tier + 1}" /><span class="deck-cnt">${st.decks[tier].length}</span>`;
+        deck.dataset.deck = String(tier);
+        const canBlindRes = !st.gameOver && st.decks[tier].length > 0 && st.players[p].reserved.length < 3;
+        deck.innerHTML = `
+          <img src="./cards/backs/tier${tier + 1}.jpg" alt="Tier ${tier + 1}" />
+          <span class="slot-tag">T${tier + 1}</span>
+          <span class="deck-cnt">${st.decks[tier].length}</span>
+          ${canBlindRes ? `<div class="card-hover-actions"><button class="mini-act res" data-blind="${tier}">Blind +G</button></div>` : ''}
+        `;
+        const blindBtn = deck.querySelector('[data-blind]');
+        if (blindBtn) blindBtn.addEventListener('click', (e) => { e.stopPropagation(); commitAction({ type: 'reserve_deck', tier }, false); });
         row.appendChild(deck);
 
         const flex = document.createElement('div');
@@ -622,6 +651,7 @@
           const sl = st.board[slotIdx];
           const div = document.createElement('div');
           div.className = 'market-card';
+          div.dataset.slot = String(slotIdx);
           if (sl.cardId !== null) {
             const card = cardById(sl.cardId);
             const lockedByOpp = sl.shOwner !== null && sl.shOwner !== p;
@@ -631,6 +661,7 @@
             if (b?.isTop) div.classList.add('coach-top');
             div.innerHTML = `
               <img src="./cards/dev/${sl.cardId}.jpg" alt="Card ${sl.cardId}" />
+              <span class="slot-tag">${slotLabel(slotIdx)}</span>
               ${b ? `<span class="card-badge ${b.kind === 'BUY' ? 'buy' : ''}">${b.kind} ${b.pct}%</span>` : ''}
               ${sl.shOwner !== null ? `<span class="sh-badge" style="border-color:${SEAT_COLORS[sl.shOwner]};">P${sl.shOwner + 1} ♜×${sl.shCount}</span>` : ''}
               ${!st.gameOver && !lockedByOpp ? `<div class="card-hover-actions">
@@ -725,6 +756,30 @@
           fBar.appendChild(b);
         });
 
+        const clearHoverTargets = () => {
+          document.querySelectorAll('.hover-target').forEach((el) => el.classList.remove('hover-target'));
+        };
+        const highlightActionTarget = (act) => {
+          clearHoverTargets();
+          if (act.type === 'buy_visible' || act.type === 'reserve_visible') {
+            const el = document.querySelector(`.market-card[data-slot="${act.slot}"]`);
+            if (el) el.classList.add('hover-target');
+          } else if (act.type === 'reserve_deck') {
+            const el = document.querySelector(`.deck-slot[data-deck="${act.tier}"]`);
+            if (el) el.classList.add('hover-target');
+          } else if (act.type === 'take_distinct') {
+            for (let c = 0; c < 5; c++) {
+              if (act.mask & (1 << c)) {
+                const el = document.querySelector(`.chip-btn[data-chip="${c}"]`);
+                if (el) el.classList.add('hover-target');
+              }
+            }
+          } else if (act.type === 'take_two') {
+            const el = document.querySelector(`.chip-btn[data-chip="${act.color}"]`);
+            if (el) el.classList.add('hover-target');
+          }
+        };
+
         const visibleMoves = moveFilter === 'all' ? allMoves : allMoves.filter((m) => m.category === moveFilter);
         const tbody = $('moves-tbody');
         tbody.innerHTML = '';
@@ -740,7 +795,9 @@
             <td style="color:${dCol};">${dStr}</td>
             <td style="color:var(--muted);font-size:10.5px;">${m.visits}</td>
           `;
-          tr.addEventListener('click', () => commitAction(m.action, false));
+          tr.addEventListener('mouseenter', () => highlightActionTarget(m.action));
+          tr.addEventListener('mouseleave', clearHoverTargets);
+          tr.addEventListener('click', () => { clearHoverTargets(); commitAction(m.action, false); });
           tbody.appendChild(tr);
         });
       }

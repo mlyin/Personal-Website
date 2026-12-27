@@ -414,7 +414,10 @@ export function describeAction(a, st) {
     return `Buy Reserved #${a.idx + 1}`;
   }
   if (a.type === 'reserve_visible') {
-    return `Reserve ${slotLabel(a.slot)}`;
+    const cid = st ? st.board[a.slot]?.cardId : a.cardId;
+    const card = cid != null ? cardById(cid) : null;
+    const info = card ? ` (${card.bonus_color ? COLOR_LABELS[colorIdx(card.bonus_color)] : 'Orient'} · ${card.points} VP)` : '';
+    return `Reserve ${slotLabel(a.slot)}${info}`;
   }
   if (a.type === 'reserve_deck') {
     return `Reserve T${a.tier + 1} Deck (Blind)`;
