@@ -886,9 +886,19 @@ export function solveGTOBrowser(rootState, { simulations = 480, cfrIters = 220 }
     };
   }
 
+  const makeNode = (acts, priors) => {
+    const edgeByKey = new Map();
+    const edges = acts.map((a, i) => {
+      const k = actionKey(a);
+      edgeByKey.set(k, i);
+      return { action: a, key: k, prior: priors[i], visits: 0, avail: 0, tot: [0, 0, 0, 0], child: -1 };
+    });
+    return { edges, edgeByKey };
+  };
+
   const rng = makeRng(rootState.turnNumber * 7919 + rootState.round * 131 + 42);
   const rootPriors = heuristicPriors(rootState, rootActs);
-  const nodes = [{ edges: rootActs.map((a, i) => ({ action: a, prior: rootPriors[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) }];
+  const nodes = [makeNode(rootActs, rootPriors)];
 
   const evalLeafRollout = (st, rRng) => {
     const vStatic = evaluateHeuristic4p(st);
@@ -932,15 +942,18 @@ export function solveGTOBrowser(rootState, { simulations = 480, cfrIters = 220 }
         const nextActs = legalActions(st);
         const nextPr = heuristicPriors(st, nextActs);
         edge.child = nodes.length;
-        nodes.push({ edges: nextActs.map((a, i) => ({ action: a, prior: nextPr[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) });
+        nodes.push(makeNode(nextActs, nextPr));
       }
       const vals = evalLeafRollout(st, makeRng(seedStates[s].seed));
       edge.visits += 1;
+      edge.avail += 1;
       for (let k = 0; k < 4; k++) edge.tot[k] += vals[k];
     }
   }
 
-  // Phase 1b: 4-Color SO-ISMCTS PUCT refinement
+  // Phase 1b: 4-Color Availability-Damped SO-ISMCTS PUCT refinement
+  // At every non-root node, re-check legalActions(st) for the current determinization so
+  // hidden-deck replacements NEVER trigger stale/illegal cached edges (Cowling et al. 2012).
   const puctSims = Math.max(160, simulations - nodes[0].edges.length * seedPerAction);
   for (let sim = 0; sim < puctSims; sim++) {
     const st = cloneState(rootState);
@@ -950,21 +963,55 @@ export function solveGTOBrowser(rootState, { simulations = 480, cfrIters = 220 }
     const path = [];
     while (!st.gameOver) {
       const node = nodes[ni];
-      if (!node.edges.length) break;
       const cp = st.currentPlayer;
-      let sumV = 0;
-      for (const e of node.edges) sumV += e.visits;
-      const sqrtN = Math.sqrt(sumV + 1);
-      let bestEi = 0, bestSc = -1e9;
-      for (let ei = 0; ei < node.edges.length; ei++) {
-        const e = node.edges[ei];
-        const q = e.visits > 0 ? e.tot[cp] / e.visits : 0.25;
-        const u = 1.45 * e.prior * sqrtN / (1 + e.visits);
-        if (q + u > bestSc) { bestSc = q + u; bestEi = ei; }
+      let bestEi = -1;
+      let chosenAction = null;
+
+      if (ni === 0) {
+        if (!node.edges.length) break;
+        let sumV = 0;
+        for (const e of node.edges) sumV += e.visits;
+        const sqrtN = Math.sqrt(sumV + 1);
+        let bestSc = -1e9;
+        for (let ei = 0; ei < node.edges.length; ei++) {
+          const e = node.edges[ei];
+          const q = e.visits > 0 ? e.tot[cp] / e.visits : 0.25;
+          const u = 1.45 * e.prior * sqrtN / (1 + e.visits);
+          if (q + u > bestSc) { bestSc = q + u; bestEi = ei; }
+        }
+        chosenAction = node.edges[bestEi].action;
+      } else {
+        const detActs = legalActions(st);
+        if (!detActs.length) break;
+        let detPriors = null;
+        const availPairs = [];
+        for (let i = 0; i < detActs.length; i++) {
+          const a = detActs[i];
+          const k = actionKey(a);
+          let ei = node.edgeByKey.get(k);
+          if (ei === undefined) {
+            if (!detPriors) detPriors = heuristicPriors(st, detActs);
+            ei = node.edges.length;
+            node.edgeByKey.set(k, ei);
+            node.edges.push({ action: a, key: k, prior: detPriors[i], visits: 0, avail: 0, tot: [0, 0, 0, 0], child: -1 });
+          }
+          availPairs.push([ei, a]);
+        }
+        let bestSc = -1e9;
+        for (let i = 0; i < availPairs.length; i++) {
+          const [ei, a] = availPairs[i];
+          const e = node.edges[ei];
+          e.avail += 1;
+          const q = e.visits > 0 ? e.tot[cp] / e.visits : 0.25;
+          const u = 1.45 * e.prior * Math.sqrt(e.avail) / (1 + e.visits);
+          if (q + u > bestSc) { bestSc = q + u; bestEi = ei; chosenAction = a; }
+        }
       }
+
+      if (bestEi < 0 || !chosenAction) break;
       const edge = node.edges[bestEi];
       path.push([ni, bestEi]);
-      applyAction(st, edge.action);
+      applyAction(st, chosenAction);
       if (edge.child >= 0) {
         ni = edge.child;
       } else {
@@ -972,7 +1019,7 @@ export function solveGTOBrowser(rootState, { simulations = 480, cfrIters = 220 }
           const nextActs = legalActions(st);
           const nextPr = heuristicPriors(st, nextActs);
           edge.child = nodes.length;
-          nodes.push({ edges: nextActs.map((a, i) => ({ action: a, prior: nextPr[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) });
+          nodes.push(makeNode(nextActs, nextPr));
         }
         break;
       }

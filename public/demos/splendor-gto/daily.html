@@ -1,0 +1,1923 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b13'/%3E%3Cpolygon points='16,4 28,16 16,28 4,16' fill='%23f4d03f' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
+  <title>Daily 4-Player Splendor GTO Puzzle · Matthew Yin</title>
+  <meta name="description" content="Wordle-style Daily 4-Player Splendor GTO Puzzle. Find the highest-EV move verified by 4p SO-ISMCTS + DCFR/RM+ & Exact Max^n, get instant ΔEV grading, and share your result." />
+  <style>
+    :root {
+      --bg: #070b13;
+      --panel: #0e1422;
+      --panel-2: #131b2e;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(244, 208, 63, 0.45);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --gold: #f4d03f;
+      --blue: #58c4dd;
+      --green: #34d399;
+      --red: #fb7185;
+      --p1: #f4d03f;
+      --p2: #58c4dd;
+      --p3: #83c167;
+      --p4: #f472b6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% -10%, #131d33 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      font-size: 13.5px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 11, 19, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .diamond {
+      width: 14px; height: 14px; background: var(--gold);
+      transform: rotate(45deg); border: 1.5px solid #fff;
+      box-shadow: 0 0 12px rgba(244, 208, 63, 0.45);
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.2px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      cursor: pointer; text-decoration: none; transition: all 0.15s; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--blue); background: rgba(88, 196, 221, 0.12); }
+    .btn.active, .btn.primary {
+      border-color: rgba(244, 208, 63, 0.65);
+      background: rgba(244, 208, 63, 0.16); color: var(--gold);
+    }
+    .btn.success {
+      border-color: rgba(52, 211, 153, 0.65);
+      background: rgba(52, 211, 153, 0.16); color: var(--green);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .stats-chip {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 700;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    }
+    .stats-chip span { display: inline-flex; align-items: center; gap: 4px; }
+
+    /* Puzzle Selector Bar */
+    .puzzle-bar {
+      max-width: 1380px; margin: 10px auto 0; padding: 8px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: var(--panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .puzzle-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+      max-width: 360px;
+    }
+    .tag-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tag-pill {
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.3px; text-transform: uppercase;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--blue);
+    }
+    .tag-pill.diff-easy { color: var(--green); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.1); }
+    .tag-pill.diff-medium { color: var(--blue); border-color: rgba(88, 196, 221, 0.45); background: rgba(88, 196, 221, 0.1); }
+    .tag-pill.diff-hard { color: var(--gold); border-color: rgba(244, 208, 63, 0.5); background: rgba(244, 208, 63, 0.12); }
+    .tag-pill.diff-grandmaster { color: var(--red); border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.14); }
+    .tag-pill.daily-live { color: var(--gold); border-color: rgba(244, 208, 63, 0.55); background: rgba(244, 208, 63, 0.14); }
+
+    .workspace {
+      max-width: 1380px; margin: 12px auto 30px; padding: 0 16px;
+      display: grid; grid-template-columns: minmax(560px, 1.22fr) minmax(340px, 0.92fr); gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card-panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; min-width: 0;
+    }
+    .section-kicker {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.9px;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .turn-ribbon {
+      min-height: 38px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 6px 12px; border-radius: 9px; margin-bottom: 10px;
+      background: var(--panel-2); border: 1px solid var(--border); font-size: 12px; flex-wrap: wrap;
+    }
+    #turn-label { white-space: nowrap; flex-shrink: 0; }
+    #selection-hint { text-align: right; font-size: 11.5px; color: var(--muted); }
+
+    /* Nobles */
+    .patrons-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; min-height: 68px; align-items: center; }
+    .patron-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+    .patron-tag {
+      position: absolute; top: 2px; left: 2px; padding: 0 4px; border-radius: 4px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 9px; font-weight: 800;
+      background: rgba(7, 11, 19, 0.86); color: var(--gold);
+      border: 1px solid rgba(244, 208, 63, 0.45); pointer-events: none; line-height: 1.3;
+    }
+    .patron-img {
+      height: 66px; width: 66px; object-fit: cover; border-radius: 6px;
+      border: 1.5px solid rgba(244, 208, 63, 0.45);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45); cursor: zoom-in;
+      transition: transform 0.12s;
+    }
+    .patron-img:hover { transform: translateY(-2px); border-color: var(--gold); }
+
+    /* Gem Bank */
+    .bank-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 12px; margin-bottom: 10px; min-height: 58px;
+    }
+    .chips-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .chip-btn {
+      position: relative; width: 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.22);
+      padding: 0; overflow: visible; cursor: pointer; background: #000; transition: transform 0.12s, box-shadow 0.15s;
+    }
+    .chip-btn:hover:not(:disabled) { transform: translateY(-2px); }
+    .chip-btn:disabled { cursor: default; opacity: 0.55; }
+    .chip-btn img { width: 100%; height: 100%; border-radius: 50%; object-fit: contain; display: block; }
+    .chip-btn.selected { border-color: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.45); }
+    .chip-btn.gto-rec { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(244, 208, 63, 0.55), 0 0 14px rgba(244, 208, 63, 0.75); }
+    .chip-btn.user-rec { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(88, 196, 221, 0.55); }
+    .chip-btn.hover-target {
+      border-color: var(--blue) !important;
+      box-shadow: 0 0 0 3px rgba(88, 196, 221, 0.65), 0 0 14px rgba(88, 196, 221, 0.75) !important;
+      transform: translateY(-2px);
+    }
+    .chip-cnt {
+      position: absolute; bottom: -4px; right: -4px; min-width: 19px; height: 19px;
+      border-radius: 99px; background: #090d16; border: 1.5px solid #fff; color: #fff;
+      font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    }
+    .chip-sel-badge {
+      position: absolute; top: -6px; left: -4px; padding: 1px 5px; border-radius: 99px;
+      background: var(--green); color: #052e16; font-size: 10px; font-weight: 800;
+    }
+
+    /* Market Grid — locked to exact 5:7 portrait ratio matching 250x350 physical card scans (NEVER crops!) */
+    .tier-row {
+      display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start;
+      overflow-x: auto; padding-bottom: 2px;
+    }
+    .deck-slot {
+      width: clamp(84px, 8.6vw, 104px); min-width: 80px; aspect-ratio: 5 / 7; flex-shrink: 0;
+      position: relative; border-radius: 7px; overflow: hidden;
+      border: 1.5px solid var(--border); background: #0b101d; cursor: pointer;
+      transition: border-color 0.14s, box-shadow 0.14s, transform 0.14s;
+    }
+    .deck-slot img { width: 100%; height: 100%; aspect-ratio: 5 / 7; object-fit: contain; display: block; opacity: 0.92; }
+    .deck-cnt {
+      position: absolute; top: 5px; right: 5px; background: rgba(7,11,19,0.88); color: #fff;
+      border: 1px solid rgba(255,255,255,0.28); font-size: 10.5px; font-weight: 800;
+      padding: 1px 6px; border-radius: 99px; z-index: 2;
+    }
+    .cards-flex { display: flex; gap: 8px; flex-wrap: nowrap; }
+    .market-card {
+      position: relative; width: clamp(84px, 8.6vw, 104px); min-width: 80px; aspect-ratio: 5 / 7; flex-shrink: 0;
+      border-radius: 7px; overflow: hidden; border: 2px solid rgba(255,255,255,0.16);
+      background: #0a0f1a; cursor: pointer; transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+    }
+    .market-card:hover { transform: translateY(-2px); border-color: var(--blue); }
+    .market-card.affordable { border-color: rgba(52, 211, 153, 0.78); }
+    .market-card.gto-top, .deck-slot.gto-top {
+      border-color: var(--gold) !important;
+      box-shadow: 0 0 0 2px rgba(244, 208, 63, 0.5), 0 0 18px rgba(244, 208, 63, 0.65) !important;
+    }
+    .market-card.user-pick, .deck-slot.user-pick {
+      border-color: var(--blue) !important;
+      box-shadow: 0 0 0 2px rgba(88, 196, 221, 0.55) !important;
+    }
+    .market-card.hover-target, .deck-slot.hover-target {
+      border-color: var(--blue) !important;
+      box-shadow: 0 0 0 2px rgba(88, 196, 221, 0.6), 0 0 18px rgba(88, 196, 221, 0.7) !important;
+      transform: translateY(-2px); z-index: 5;
+    }
+    .market-card img { width: 100%; height: 100%; aspect-ratio: 5 / 7; object-fit: contain; display: block; }
+    .slot-tag {
+      position: absolute; top: 3px; left: 50%; transform: translateX(-50%);
+      padding: 1px 4px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px; font-weight: 800; line-height: 1.2; letter-spacing: 0.2px;
+      background: rgba(7, 11, 19, 0.84); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.38); pointer-events: none; z-index: 2;
+    }
+    .card-badge {
+      position: absolute; bottom: 4px; right: 4px; padding: 1px 5px; border-radius: 5px;
+      font-size: 9.5px; font-weight: 800; background: rgba(7, 11, 19, 0.92);
+      border: 1px solid var(--gold); color: var(--gold); line-height: 1.25; z-index: 3;
+    }
+    .card-badge.buy { background: rgba(16, 185, 129, 0.95); color: #052e16; border-color: #a7f3d0; }
+    .card-badge.pick { bottom: 4px; left: 4px; right: auto; background: rgba(88, 196, 221, 0.95); color: #07131e; border-color: #bae6fd; }
+    .card-hover-actions {
+      position: absolute; inset: 0; background: rgba(7, 11, 19, 0.82);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      opacity: 0; pointer-events: none; transition: opacity 0.14s; z-index: 4;
+    }
+    .market-card:hover .card-hover-actions,
+    .deck-slot:hover .card-hover-actions,
+    .market-card.touch-open .card-hover-actions,
+    .deck-slot.touch-open .card-hover-actions {
+      opacity: 1; pointer-events: auto;
+    }
+    .mini-act {
+      padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; border: none; cursor: pointer;
+    }
+    .mini-act.buy { background: var(--green); color: #052e16; }
+    .mini-act.res { background: var(--gold); color: #1f1600; }
+
+    /* Players Grid (fixed height -> zero bounce) */
+    .players-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
+    }
+    @media (max-width: 1120px) { .players-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .p-card {
+      background: var(--panel-2); border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 7px 7px; height: 224px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .p-card.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(244, 208, 63, 0.3), 0 0 16px rgba(244, 208, 63, 0.12);
+    }
+    .p-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; white-space: nowrap; }
+    .p-name { font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+    .you-tag {
+      font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 4px;
+      background: var(--gold); color: #1b1300; letter-spacing: 0.3px;
+    }
+    .p-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .p-vp { font-weight: 800; font-size: 12.5px; color: var(--gold); }
+    .p-eq { font-size: 10.5px; color: var(--green); font-weight: 700; margin-left: 3px; }
+    .mini-row { display: flex; gap: 2.5px; margin-bottom: 3.5px; align-items: center; font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .mini-lbl { width: 28px; flex-shrink: 0; font-size: 9.5px; }
+    .sq {
+      width: 16px; height: 16px; border-radius: 3px; font-size: 9.5px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .c-0 { background: #e2e8f0; color: #0f172a; }
+    .c-1 { background: #2563eb; color: #fff; }
+    .c-2 { background: #16a34a; color: #fff; }
+    .c-3 { background: #dc2626; color: #fff; }
+    .c-4 { background: #334155; color: #fff; border: 1px solid #64748b; }
+    .c-5 { background: #ca8a04; color: #fff; }
+    .tray-lbl {
+      font-size: 9.2px; font-weight: 800; letter-spacing: 0.45px; text-transform: uppercase;
+      color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+      margin-top: 3px; margin-bottom: 2px;
+    }
+    .tray-lbl.bought { color: var(--green); }
+    .tray-lbl.reserved { color: var(--gold); }
+    .bought-strip, .res-strip {
+      display: flex; gap: 3px; overflow-x: auto; align-items: center; min-height: 48px;
+      padding: 2px 1px; scrollbar-width: thin;
+    }
+    .res-strip { min-height: 44px; }
+    .bought-thumb {
+      height: 44px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; flex-shrink: 0;
+      border-radius: 4px; border: 1.5px solid rgba(52, 211, 153, 0.72); background: #0a0f1a;
+      cursor: zoom-in; transition: transform 0.12s;
+    }
+    .bought-thumb:hover { transform: translateY(-2px); border-color: #a7f3d0; }
+    .noble-mini {
+      height: 44px; width: 44px; object-fit: cover; flex-shrink: 0;
+      border-radius: 5px; border: 1.5px solid var(--gold); box-shadow: 0 0 6px rgba(244, 208, 63, 0.45);
+      cursor: zoom-in;
+    }
+    .res-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+    .res-thumb {
+      height: 42px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; flex-shrink: 0;
+      border-radius: 4px; border: 1.5px solid var(--gold); cursor: zoom-in; background: #0a0f1a;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .res-thumb.buyable {
+      border-color: var(--green); box-shadow: 0 0 9px rgba(52, 211, 153, 0.85); cursor: pointer;
+    }
+    .res-thumb.gto-top {
+      border-color: var(--gold); box-shadow: 0 0 11px rgba(244, 208, 63, 0.95);
+    }
+    .res-thumb:hover { transform: translateY(-2px); }
+    .res-buy-pip {
+      position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%);
+      background: var(--green); color: #052e16; font-size: 7.5px; font-weight: 900;
+      padding: 0 3px; border-radius: 3px; pointer-events: none; line-height: 1.3;
+    }
+    .tray-empty { font-size: 9.8px; color: rgba(148, 163, 184, 0.5); font-style: italic; }
+
+    /* Hover Zoom Popover */
+    #card-zoom-popover {
+      position: fixed; z-index: 90; pointer-events: none; display: none;
+      background: rgba(10, 15, 28, 0.97); border: 1.5px solid var(--gold);
+      border-radius: 10px; padding: 8px; box-shadow: 0 18px 46px rgba(0,0,0,0.78);
+      width: 174px; text-align: center;
+    }
+    #card-zoom-popover img {
+      width: 154px; height: auto; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 7px; display: block; margin: 0 auto 6px;
+    }
+    #card-zoom-popover img.square-zoom { aspect-ratio: 1 / 1; object-fit: cover; }
+    #card-zoom-popover .zoom-cap { font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.3; }
+    #card-zoom-popover .zoom-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    /* Right Puzzle / Reveal Panel */
+    .puzzle-header-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 13px; margin-bottom: 10px;
+    }
+    .puzzle-title { font-size: 15.5px; font-weight: 800; color: var(--text); line-height: 1.3; margin-bottom: 5px; }
+    .puzzle-sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .eq-bar {
+      height: 11px; border-radius: 99px; overflow: hidden; display: flex; margin: 8px 0 6px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .eq-legend {
+      display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted);
+      font-family: ui-monospace, Menlo, monospace; margin-bottom: 4px;
+    }
+    .prompt-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+    .hint-banner {
+      margin-top: 8px; padding: 7px 10px; border-radius: 8px;
+      background: rgba(244, 208, 63, 0.11); border: 1px solid rgba(244, 208, 63, 0.35);
+      color: var(--gold); font-size: 12px; font-weight: 600;
+    }
+
+    /* Instant Reveal Verdict */
+    .verdict-card {
+      border-radius: 10px; padding: 12px 13px; margin-bottom: 10px;
+      border: 1.5px solid var(--border); background: var(--panel-2);
+    }
+    .verdict-card.grade-best { border-color: rgba(52, 211, 153, 0.7); background: linear-gradient(135deg, rgba(52, 211, 153, 0.16), rgba(14, 20, 34, 0.92)); }
+    .verdict-card.grade-good { border-color: rgba(88, 196, 221, 0.7); background: linear-gradient(135deg, rgba(88, 196, 221, 0.16), rgba(14, 20, 34, 0.92)); }
+    .verdict-card.grade-inaccuracy { border-color: rgba(244, 208, 63, 0.7); background: linear-gradient(135deg, rgba(244, 208, 63, 0.15), rgba(14, 20, 34, 0.92)); }
+    .verdict-card.grade-blunder { border-color: rgba(251, 113, 133, 0.75); background: linear-gradient(135deg, rgba(251, 113, 133, 0.16), rgba(14, 20, 34, 0.92)); }
+    .verdict-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .verdict-badge { font-size: 16px; font-weight: 900; letter-spacing: 0.4px; }
+    .verdict-metrics { display: flex; gap: 12px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; }
+    .verdict-move { font-size: 12.5px; color: #e2e8f0; margin-bottom: 9px; }
+    .share-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+
+    /* Astra Coaching Box */
+    .coach-box {
+      background: linear-gradient(135deg, rgba(244, 208, 63, 0.12), rgba(88, 196, 221, 0.08));
+      border: 1px solid rgba(244, 208, 63, 0.42); border-radius: 10px;
+      padding: 11px 13px; margin-bottom: 10px;
+    }
+    .coach-kicker {
+      font-size: 10px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 5px; display: flex; justify-content: space-between;
+    }
+    .coach-text { font-size: 12.6px; color: #e2e8f0; line-height: 1.5; }
+    .trap-note {
+      margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 11.8px; color: #fda4af; line-height: 1.45;
+    }
+    .move-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+    .move-tag {
+      display: inline-block; padding: 0px 5px; border-radius: 4px;
+      font-size: 9px; font-weight: 700; letter-spacing: 0.2px;
+      background: rgba(88, 196, 221, 0.12); color: var(--blue);
+      border: 1px solid rgba(88, 196, 221, 0.3);
+    }
+
+    /* Tables */
+    .moves-table { width: 100%; border-collapse: collapse; font-size: 11.8px; }
+    .moves-table thead th {
+      position: sticky; top: 0; z-index: 2; background: #0d1424;
+      text-align: left; font-size: 10px; color: var(--muted); font-weight: 700;
+      padding: 6px 6px; border-bottom: 1px solid var(--border); text-transform: uppercase;
+    }
+    .moves-table td { padding: 6px 6px; border-bottom: 1px solid rgba(148,163,184,0.09); }
+    .moves-table tr { cursor: pointer; transition: background 0.12s; }
+    .moves-table tr:hover td { background: rgba(88, 196, 221, 0.1); }
+    .moves-table tr.row-best td { background: rgba(244, 208, 63, 0.08); }
+    .moves-table tr.row-user td { background: rgba(88, 196, 221, 0.12); }
+    .freq-track { width: 42px; height: 6px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 4px; }
+    .freq-fill { height: 100%; background: var(--gold); }
+    .top5-box {
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+      background: rgba(7, 11, 19, 0.38); margin-bottom: 10px;
+    }
+
+    /* Collapsible All Legal Moves Helper */
+    .legal-collapsible {
+      border: 1px solid var(--border); border-radius: 9px; overflow: hidden; background: var(--panel-2);
+    }
+    .legal-toggle {
+      width: 100%; padding: 9px 12px; background: transparent; border: none; color: var(--text);
+      font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; text-align: left;
+    }
+    .legal-toggle:hover { background: rgba(88, 196, 221, 0.08); }
+    .legal-body { padding: 0 10px 10px; border-top: 1px solid var(--border); }
+    .moves-filter-bar { display: flex; gap: 5px; flex-wrap: wrap; margin: 8px 0; }
+    .filter-pill {
+      padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted); cursor: pointer;
+    }
+    .filter-pill.active { border-color: var(--gold); background: rgba(244, 208, 63, 0.16); color: var(--gold); }
+    .legal-scroll { max-height: 270px; overflow-y: auto; border: 1px solid var(--border); border-radius: 7px; background: rgba(7, 11, 19, 0.45); }
+
+    /* Archive Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 80; background: rgba(4, 7, 14, 0.78);
+      backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-sheet {
+      background: var(--panel); border: 1px solid var(--border-strong); border-radius: 14px;
+      width: 100%; max-width: 820px; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+    }
+    .modal-head {
+      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-head h2 { font-size: 15.5px; font-weight: 800; }
+    .modal-body { padding: 13px 16px; overflow-y: auto; }
+    .archive-stats {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px;
+    }
+    .stat-tile {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px; text-align: center;
+    }
+    .stat-tile strong { display: block; font-size: 17px; color: var(--gold); font-weight: 900; }
+    .stat-tile small { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .archive-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 10px;
+    }
+    .arch-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 11px; cursor: pointer; text-align: left; color: var(--text);
+      transition: all 0.14s; display: flex; flex-direction: column; gap: 4px;
+    }
+    .arch-item:hover { border-color: var(--blue); transform: translateY(-1px); }
+    .arch-item.current { border-color: var(--gold); background: rgba(244, 208, 63, 0.09); }
+    .arch-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; }
+    .arch-title { font-size: 12.2px; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .arch-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+
+    .hidden { display: none !important; }
+
+    /* Mobile Polish (390x844 clean zero-clip layout) */
+    @media (max-width: 600px) {
+      .topbar { padding: 8px 10px; gap: 8px; }
+      .brand h1 { font-size: 14px; }
+      .brand small { font-size: 10px; }
+      .btn { padding: 5px 8px; font-size: 11.5px; }
+      .stats-chip { font-size: 11px; padding: 4px 8px; gap: 7px; }
+      .puzzle-bar { padding: 8px 10px; }
+      select { max-width: 220px; font-size: 11.5px; }
+      .workspace { padding: 0 8px; gap: 10px; }
+      .card-panel { padding: 10px 9px; }
+      .tier-row { gap: 5px; overflow-x: visible; }
+      .cards-flex { gap: 5px; flex: 1; }
+      .deck-slot, .market-card {
+        width: calc((100% - 20px) / 5);
+        min-width: 0;
+        flex: 1 1 0;
+        aspect-ratio: 5 / 7;
+      }
+      .cards-flex .market-card { width: auto; flex: 1 1 0; }
+      .deck-slot { flex: 0 0 calc((100% - 20px) / 5); }
+      .slot-tag { font-size: 7.5px; padding: 0px 3px; }
+      .deck-cnt { font-size: 8.5px; padding: 0px 4px; top: 3px; right: 3px; }
+      .mini-act { padding: 3px 6px; font-size: 9.5px; }
+      .chip-btn { width: 38px; height: 38px; }
+      .chips-row { gap: 7px; }
+      .patrons-row { gap: 6px; min-height: 60px; }
+      .patron-img { height: 58px; width: 58px; }
+      .archive-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="diamond"></span>
+      <div>
+        <h1>Daily 4-Player Splendor GTO Puzzle <span id="puzzle-pack-badge" style="font-size:11px;color:var(--green);font-weight:700;">· Loading…</span></h1>
+        <small>Wordle-style 1-Move Tactics · Verified by 4p SO-ISMCTS + DCFR/RM+ &amp; Exact Maxⁿ</small>
+      </div>
+    </div>
+    <nav class="tabs">
+      <div id="topbar-stats" class="stats-chip" title="Your saved puzzle stats (stored locally)">
+        <span>🔥 <strong id="stat-streak">0</strong></span>
+        <span>🎯 <strong id="stat-avg">—</strong></span>
+        <span>✅ <strong id="stat-solved">0/0</strong></span>
+      </div>
+      <a class="btn active" href="./daily.html">🧩 Daily Puzzle</a>
+      <a class="btn" href="./index.html">⚡ Live GTO Solver</a>
+      <a class="btn" href="./index.html#clips">🎬 Slow Clips</a>
+      <a class="btn" href="/#project/splendor-gto-solver">← Portfolio</a>
+    </nav>
+  </header>
+
+  <div class="puzzle-bar">
+    <div class="puzzle-nav">
+      <button id="btn-prev-puzzle" class="btn" type="button" title="Previous puzzle">◀</button>
+      <select id="puzzle-select" aria-label="Select Daily Puzzle"></select>
+      <button id="btn-next-puzzle" class="btn" type="button" title="Next puzzle">▶</button>
+      <button id="btn-today" class="btn primary" type="button">📅 Today's Daily</button>
+      <button id="btn-archive" class="btn" type="button">🗂 Archive</button>
+    </div>
+    <div class="tag-group">
+      <span id="badge-today" class="tag-pill daily-live hidden">Today's Daily</span>
+      <span id="badge-theme" class="tag-pill">Theme</span>
+      <span id="badge-diff" class="tag-pill diff-hard">Hard</span>
+    </div>
+  </div>
+
+  <main class="workspace">
+    <!-- LEFT: INTERACTIVE 4P TABLETOP -->
+    <section class="card-panel">
+      <div class="turn-ribbon">
+        <span id="turn-label"><strong>Player 1's Turn</strong> · Round 1</span>
+        <span id="selection-hint">Click chips to Take 3/2 · click card to Buy/Reserve</span>
+      </div>
+
+      <div class="section-kicker">
+        <span>NOBLE PATRONS (+3 VP)</span>
+        <span id="board-meta" style="color:var(--blue);">Base 4p · 15 VP Race</span>
+      </div>
+      <div id="patrons-row" class="patrons-row"></div>
+
+      <div class="bank-bar">
+        <div id="chips-row" class="chips-row"></div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btn-confirm-gems" class="btn success hidden" type="button">Submit Gems</button>
+          <button id="btn-clear-gems" class="btn hidden" type="button">Clear</button>
+        </div>
+      </div>
+
+      <div id="market-grid"></div>
+      <div id="players-grid" class="players-grid"></div>
+    </section>
+
+    <!-- RIGHT: CHALLENGE PROMPT, INSTANT REVEAL & LEGAL MOVES -->
+    <aside class="card-panel">
+      <div class="section-kicker">
+        <span id="right-kicker">DAILY GTO CHALLENGE</span>
+        <span id="solver-meta" style="color:var(--green);">4p Hybrid DCFR</span>
+      </div>
+
+      <div class="puzzle-header-box">
+        <div id="puzzle-title" class="puzzle-title">Loading puzzle…</div>
+        <div id="puzzle-sub" class="puzzle-sub">Find the #1 Win-EV move on the tabletop.</div>
+        <div id="eq-bar" class="eq-bar"></div>
+        <div id="eq-legend" class="eq-legend"></div>
+        <div id="prompt-actions" class="prompt-actions">
+          <button id="btn-hint" class="btn" type="button">💡 Hint (Move Type)</button>
+          <button id="btn-reveal" class="btn" type="button">👁 Reveal GTO</button>
+        </div>
+        <div id="hint-banner" class="hint-banner hidden"></div>
+      </div>
+
+      <!-- INSTANT REVEAL SECTION (shown after user submits a move or reveals) -->
+      <div id="reveal-section" class="hidden">
+        <div id="verdict-card" class="verdict-card">
+          <div class="verdict-top">
+            <span id="verdict-badge" class="verdict-badge">BEST 🟩</span>
+            <div class="verdict-metrics">
+              <span id="verdict-ev" style="color:var(--green);">EV: 0.0%</span>
+              <span id="verdict-delta" style="color:var(--gold);">ΔEV: 0.0%</span>
+            </div>
+          </div>
+          <div id="verdict-move" class="verdict-move"></div>
+          <div class="share-row">
+            <button id="btn-share" class="btn primary" type="button">📋 Copy Share Grid</button>
+            <button id="btn-next-after" class="btn success" type="button">Next Puzzle →</button>
+            <button id="btn-retry" class="btn" type="button">↻ Retry</button>
+          </div>
+        </div>
+
+        <div class="coach-box">
+          <div class="coach-kicker">
+            <span>ASTRA-AUDITED GTO COACHING</span>
+            <span id="nash-meta" style="color:var(--blue);"></span>
+          </div>
+          <div id="coach-text" class="coach-text"></div>
+          <div id="trap-note" class="trap-note hidden"></div>
+        </div>
+
+        <div class="section-kicker" style="margin-top:4px;">
+          <span>TOP-5 4P DCFR GTO MOVES</span>
+          <span style="color:var(--muted);font-weight:600;text-transform:none;">Hover row to highlight board</span>
+        </div>
+        <div class="top5-box">
+          <table class="moves-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Action</th>
+                <th>GTO %</th>
+                <th>Win EV</th>
+                <th>ΔEV</th>
+                <th>Sims</th>
+              </tr>
+            </thead>
+            <tbody id="top5-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- COLLAPSIBLE ALL LEGAL MOVES HELPER -->
+      <div class="legal-collapsible">
+        <button id="btn-toggle-legal" class="legal-toggle" type="button" aria-expanded="false">
+          <span id="legal-toggle-label">Show All Legal Moves</span>
+          <span id="legal-chevron">▾</span>
+        </button>
+        <div id="legal-body" class="legal-body hidden">
+          <div id="legal-filter-bar" class="moves-filter-bar"></div>
+          <div class="legal-scroll">
+            <table class="moves-table">
+              <thead>
+                <tr>
+                  <th>Legal Move (Click to Submit)</th>
+                  <th id="legal-col-right" style="text-align:right;">Type</th>
+                </tr>
+              </thead>
+              <tbody id="legal-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ARCHIVE MODAL -->
+  <div id="archive-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="archive-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="archive-title">Daily Puzzle Archive &amp; Stats</h2>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btn-reset-stats" class="btn" type="button" style="font-size:11px;color:var(--muted);">Reset Stats</button>
+          <button id="btn-close-archive" class="btn" type="button">✕ Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="archive-stats">
+          <div class="stat-tile"><strong id="arch-solved">0/0</strong><small>Solved</small></div>
+          <div class="stat-tile"><strong id="arch-streak">0</strong><small>Current Streak</small></div>
+          <div class="stat-tile"><strong id="arch-best">0</strong><small>Best Streak</small></div>
+          <div class="stat-tile"><strong id="arch-avg">—</strong><small>Avg ΔEV Loss</small></div>
+        </div>
+        <div id="archive-theme-filters" class="moves-filter-bar"></div>
+        <div id="archive-grid" class="archive-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOVER ZOOM POPOVER -->
+  <div id="card-zoom-popover">
+    <img id="zoom-img" src="" alt="" />
+    <div id="zoom-cap" class="zoom-cap"></div>
+    <div id="zoom-sub" class="zoom-sub"></div>
+  </div>
+
+  <script type="module">
+    import {
+      COLORS, COLOR_LABELS, SEAT_COLORS,
+      loadCatalog, cardById, nobleById,
+      legalActions, canAffordCard, describeAction, actionKey, actionCategory,
+      slotLabel, playerTotalTokens, solveGTOBrowser
+    } from './solver-engine.js';
+
+    const STORAGE_KEY = 'splendor_gto_daily_v1';
+    const LAUNCH_DATE_UTC = Date.UTC(2026, 11, 27); // Dec 27, 2026 => Puzzle #1
+
+    // Verified fallback sample puzzles extracted verbatim from Rust Seed 206 Hybrid GTO trace
+    // Automatically replaced as soon as ./daily_puzzles.json is present.
+    const FALLBACK_PUZZLES = [
+      {
+        id: 1,
+        title: 'Round 16: The Surgical Tier-3 Reserve',
+        theme: 'Gold Reserve',
+        difficulty: 'Hard',
+        seed: 206,
+        round: 16,
+        turn_number: 61,
+        player_to_move: 0,
+        final_round: false,
+        solver_mode: 'Hybrid SO-ISMCTS + 4p DCFR/RM+',
+        nash_gap_pct: 0.0,
+        root_equity: [34.9, 27.1, 23.9, 14.1],
+        state: {
+          bank_gems: [4, 4, 4, 2, 2],
+          bank_gold: 2,
+          deck_counts: [27, 10, 16],
+          board_cards: [25, 6, 19, 8, 57, 69, 60, 52, 84, 77, 86, 70],
+          nobles: [8, 5, 6, 9, 1],
+          players: [
+            { bonuses: [0, 2, 1, 1, 1], cards: 5, gems: [1, 2, 1, 1, 0], gold: 1, nobles: [], points: 4, reserved: [68, 62], purchased: [34, 61, 3, 37, 46] },
+            { bonuses: [1, 1, 2, 1, 1], cards: 6, gems: [0, 0, 0, 1, 0], gold: 0, nobles: [], points: 4, reserved: [], purchased: [14, 32, 48, 55, 16, 42] },
+            { bonuses: [0, 0, 1, 1, 2], cards: 4, gems: [0, 1, 2, 3, 1], gold: 1, nobles: [], points: 3, reserved: [53, 63], purchased: [44, 18, 2, 49] },
+            { bonuses: [0, 0, 1, 1, 1], cards: 3, gems: [2, 0, 0, 0, 4], gold: 1, nobles: [], points: 4, reserved: [54, 59, 51], purchased: [58, 47, 4] }
+          ]
+        },
+        top_moves: [
+          { kind: 'res_vis', slot12: 8, card_id: 84, desc: 'Reserve T3-1 (Black · 4 VP) + Gold', freq_pct: 99.9, ev_pct: 34.9, delta_ev_pct: 0.0, sims: 33 },
+          { kind: 'take3', mask: 7, desc: 'Take White + Blue + Green', freq_pct: 0.0, ev_pct: 31.2, delta_ev_pct: -3.7, sims: 39 },
+          { kind: 'take3', mask: 13, desc: 'Take White + Green + Red', freq_pct: 0.0, ev_pct: 30.5, delta_ev_pct: -4.5, sims: 31 },
+          { kind: 'take3', mask: 22, desc: 'Take Blue + Green + Black', freq_pct: 0.0, ev_pct: 30.3, delta_ev_pct: -4.6, sims: 34 },
+          { kind: 'take3', mask: 26, desc: 'Take Blue + Red + Black', freq_pct: 0.0, ev_pct: 29.7, delta_ev_pct: -5.3, sims: 28 }
+        ],
+        explanation: 'Reserving T3-1 (4 VP, Black bonus) fills your 3rd reserve slot with a clean endgame finisher while grabbing the second-to-last wild Gold token and denying P3 (who already holds 3 Red, 2 Green, and 1 Gold toward its 6R/3G/3K cost). Taking 3 ordinary chips instead drops 3.7% Win EV immediately.'
+      },
+      {
+        id: 2,
+        title: 'Round 22: The Mono-Blue Take-2 Spike',
+        theme: 'Opening',
+        difficulty: 'Medium',
+        seed: 206,
+        round: 22,
+        turn_number: 85,
+        player_to_move: 0,
+        final_round: false,
+        solver_mode: 'Hybrid SO-ISMCTS + 4p DCFR/RM+',
+        nash_gap_pct: 0.01,
+        root_equity: [21.5, 42.3, 32.0, 4.2],
+        state: {
+          bank_gems: [4, 6, 6, 7, 7],
+          bank_gold: 5,
+          deck_counts: [18, 4, 15],
+          board_cards: [30, 11, 19, 15, 65, 43, 66, 52, 82, 77, 86, 70],
+          nobles: [8, 5, 6, 9, 1],
+          players: [
+            { bonuses: [0, 3, 3, 1, 1], cards: 8, gems: [3, 1, 1, 0, 0], gold: 0, nobles: [], points: 6, reserved: [68, 62, 84], purchased: [34, 61, 3, 37, 46, 67, 6, 12] },
+            { bonuses: [3, 2, 2, 1, 2], cards: 10, gems: [0, 0, 0, 0, 0], gold: 0, nobles: [], points: 8, reserved: [], purchased: [14, 32, 48, 55, 16, 42, 25, 0, 64, 41] },
+            { bonuses: [1, 0, 2, 2, 3], cards: 8, gems: [0, 0, 0, 0, 0], gold: 0, nobles: [], points: 9, reserved: [53, 57], purchased: [44, 18, 2, 49, 60, 63, 27, 69] },
+            { bonuses: [0, 1, 1, 3, 3], cards: 8, gems: [0, 0, 0, 0, 0], gold: 0, nobles: [], points: 7, reserved: [59, 51], purchased: [58, 47, 4, 54, 21, 38, 29, 8] }
+          ]
+        },
+        top_moves: [
+          { kind: 'take2', color: 1, desc: 'Take 2 Blue', freq_pct: 99.9, ev_pct: 21.5, delta_ev_pct: 0.0, sims: 76 },
+          { kind: 'take3', mask: 7, desc: 'Take White + Blue + Green', freq_pct: 0.0, ev_pct: 16.5, delta_ev_pct: -5.0, sims: 77 },
+          { kind: 'take3', mask: 13, desc: 'Take White + Green + Red', freq_pct: 0.0, ev_pct: 11.2, delta_ev_pct: -10.2, sims: 32 },
+          { kind: 'take3', mask: 21, desc: 'Take White + Green + Black', freq_pct: 0.0, ev_pct: 10.8, delta_ev_pct: -10.7, sims: 31 },
+          { kind: 'take3', mask: 14, desc: 'Take Blue + Green + Red', freq_pct: 0.0, ev_pct: 10.8, delta_ev_pct: -10.7, sims: 33 }
+        ],
+        explanation: 'Rare Take-2 beats Take-3 by a massive +5.0% EV here: with 3 White gems, 3 Blue bonuses, and 3 Green bonuses already locked in, taking 2 Blue guarantees exact payment for the 4-VP T3-1 Green bomb (3W/6U/3G) on the very next turn while saving a full tempo cycle against P2 and P3.'
+      },
+      {
+        id: 3,
+        title: 'Round 25: The 5-Point Noble Checkmate',
+        theme: 'Exact Endgame',
+        difficulty: 'Easy',
+        seed: 206,
+        round: 25,
+        turn_number: 99,
+        player_to_move: 2,
+        final_round: false,
+        solver_mode: 'Hybrid SO-ISMCTS + 4p DCFR + Exact Max^n',
+        nash_gap_pct: 0.05,
+        root_equity: [0.1, 0.0, 99.9, 0.0],
+        state: {
+          bank_gems: [6, 5, 6, 4, 6],
+          bank_gold: 5,
+          deck_counts: [11, 3, 14],
+          board_cards: [5, 9, 1, 23, 65, 40, 66, 52, 75, 77, 86, 70],
+          nobles: [8, 5, 6, 9, 1],
+          players: [
+            { bonuses: [0, 3, 5, 1, 1], cards: 10, gems: [0, 1, 1, 0, 1], gold: 0, nobles: [], points: 12, reserved: [68, 84], purchased: [34, 61, 3, 37, 46, 67, 6, 12, 82, 62] },
+            { bonuses: [3, 2, 3, 2, 3], cards: 13, gems: [1, 1, 0, 1, 0], gold: 0, nobles: [], points: 8, reserved: [], purchased: [14, 32, 48, 55, 16, 42, 25, 0, 64, 41, 19, 28, 17] },
+            { bonuses: [2, 0, 2, 3, 3], cards: 10, gems: [0, 0, 0, 2, 0], gold: 0, nobles: [], points: 10, reserved: [53, 57], purchased: [44, 18, 2, 49, 60, 63, 27, 69, 30, 43] },
+            { bonuses: [1, 2, 2, 3, 3], cards: 11, gems: [0, 0, 0, 0, 0], gold: 0, nobles: [], points: 7, reserved: [59, 51], purchased: [58, 47, 4, 54, 21, 38, 29, 8, 11, 22, 15] }
+          ]
+        },
+        top_moves: [
+          { kind: 'buy_vis', slot12: 4, card_id: 65, desc: 'Buy T2-1 (White · 2 VP)', freq_pct: 99.9, ev_pct: 100.0, delta_ev_pct: 0.0, sims: 412 },
+          { kind: 'take3', mask: 25, desc: 'Take White + Red + Black', freq_pct: 0.0, ev_pct: 14.4, delta_ev_pct: -85.6, sims: 0 },
+          { kind: 'res_deck', tier: 1, desc: 'Reserve T2 Deck (Blind)', freq_pct: 0.0, ev_pct: 14.4, delta_ev_pct: -85.6, sims: 0 },
+          { kind: 'take3', mask: 13, desc: 'Take White + Green + Red', freq_pct: 0.0, ev_pct: 14.4, delta_ev_pct: -85.6, sims: 0 },
+          { kind: 'res_vis', slot12: 4, card_id: 65, desc: 'Reserve T2-1 (White · 2 VP) + Gold', freq_pct: 0.0, ev_pct: 14.4, delta_ev_pct: -85.6, sims: 0 }
+        ],
+        explanation: 'Buying T2-1 (cost 5R/3K, discounted to just 2 Red tokens by your engine) adds +2 VP AND your 3rd permanent White bonus, instantly triggering the 3W/3R/3K Noble for +3 VP to vault from 10 VP straight to 15 VP for an unstoppable 100.0% win.'
+      }
+    ];
+
+    let puzzles = [];
+    let currentIdx = 0;
+    let todayIdx = 0;
+    let selectedGems = [];
+    let currentResult = null; // { key, label, evPct, deltaEvPct, grade, emoji, color, usedHint, revealed }
+    let hintUsed = false;
+    let legalOpen = false;
+    let legalFilter = 'all';
+    let archiveThemeFilter = 'All';
+    let stats = loadStats();
+
+    const $ = (id) => document.getElementById(id);
+
+    function loadStats() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return {
+          solved: raw.solved && typeof raw.solved === 'object' ? raw.solved : {},
+          streak: Number(raw.streak) || 0,
+          bestStreak: Number(raw.bestStreak) || 0,
+        };
+      } catch {
+        return { solved: {}, streak: 0, bestStreak: 0 };
+      }
+    }
+
+    function saveStats() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+      } catch { /* ignore storage quota errors */ }
+    }
+
+    function slot12To18(s12) {
+      return Math.floor(s12 / 4) * 6 + (s12 % 4);
+    }
+
+    function normalizePercent(v) {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return 0;
+      return Number(v);
+    }
+
+    function normalizeEquity4p(arr) {
+      if (!Array.isArray(arr) || arr.length !== 4) return [25, 25, 25, 25];
+      const nums = arr.map((x) => Number(x) || 0);
+      const sum = nums.reduce((a, b) => a + b, 0);
+      if (sum > 0 && sum <= 1.5) return nums.map((x) => x * 100);
+      return nums;
+    }
+
+    function buildEngineState(pz) {
+      const raw = pz.state || pz;
+      const board = Array.from({ length: 18 }, () => ({ cardId: null, shOwner: null, shCount: 0 }));
+      const bc = raw.board_cards || raw.board || [];
+      if (bc.length === 12) {
+        for (let i = 0; i < 12; i++) {
+          const cid = bc[i];
+          board[slot12To18(i)].cardId = (cid !== null && cid !== undefined && cid >= 0) ? cid : null;
+        }
+      } else if (bc.length === 18) {
+        for (let i = 0; i < 18; i++) {
+          const item = bc[i];
+          const cid = (item && typeof item === 'object') ? item.cardId : item;
+          board[i].cardId = (cid !== null && cid !== undefined && cid >= 0) ? cid : null;
+        }
+      }
+
+      const rawPlayers = raw.players || [];
+      const players = [0, 1, 2, 3].map((idx) => {
+        const pl = rawPlayers[idx] || {};
+        const resArr = (pl.reserved || []).map((r) => {
+          if (typeof r === 'number') return { cardId: r, isPublic: true };
+          return { cardId: r.cardId ?? r.card_id ?? r.id, isPublic: r.isPublic !== false };
+        }).filter((r) => r.cardId !== null && r.cardId !== undefined && r.cardId >= 0);
+
+        const purchased = Array.isArray(pl.purchased) ? pl.purchased.slice() : [];
+        const cardCount = pl.cards ?? pl.purchased_count ?? purchased.length;
+        const points = pl.points ?? pl.cardAndNoblePts ?? pl.vp ?? 0;
+
+        return {
+          gems: (pl.gems || [0, 0, 0, 0, 0]).slice(0, 5),
+          gold: Number(pl.gold) || 0,
+          bonuses: (pl.bonuses || [0, 0, 0, 0, 0]).slice(0, 5),
+          purchased,
+          purchasedCount: cardCount,
+          reserved: resArr,
+          nobles: (pl.nobles || []).slice(),
+          claimedCity: null,
+          tpMask: 0,
+          doubleGolds: 0,
+          strongholdsSupply: 3,
+          cardAndNoblePts: Number(points) || 0,
+        };
+      });
+
+      // Reconstruct plausible deck stubs (length matches deck_counts for legal blind reserve & display)
+      const usedIds = new Set();
+      board.forEach((s) => { if (s.cardId !== null) usedIds.add(s.cardId); });
+      players.forEach((pl) => {
+        pl.purchased.forEach((id) => usedIds.add(id));
+        pl.reserved.forEach((r) => usedIds.add(r.cardId));
+      });
+      const deckCounts = raw.deck_counts || [20, 15, 10];
+      const decks = [[], [], [], [], [], []];
+      const tierRanges = [[0, 39], [40, 69], [70, 89]];
+      for (let t = 0; t < 3; t++) {
+        const avail = [];
+        for (let id = tierRanges[t][0]; id <= tierRanges[t][1]; id++) {
+          if (!usedIds.has(id)) avail.push(id);
+        }
+        const want = Math.max(0, Number(deckCounts[t] ?? avail.length));
+        while (avail.length < want) avail.push(tierRanges[t][0]);
+        decks[t] = avail.slice(0, want);
+      }
+
+      const activeSeat = pz.player_to_move ?? pz.player ?? raw.currentPlayer ?? 0;
+      return {
+        expansions: { cities: false, trading_posts: false, orient: false, strongholds: false },
+        bankGems: (raw.bank_gems || raw.bankGems || [4, 4, 4, 4, 4]).slice(0, 5),
+        bankGold: Number(raw.bank_gold ?? raw.bankGold ?? 5),
+        decks,
+        board,
+        nobles: (raw.nobles || []).slice(),
+        cities: [],
+        players,
+        currentPlayer: activeSeat,
+        round: Number(pz.round ?? raw.round ?? 1),
+        turnNumber: Number(pz.turn_number ?? raw.turnNumber ?? (Number(pz.round || 1) * 4 - 3 + activeSeat)),
+        finalRound: !!(pz.final_round ?? raw.finalRound),
+        gameOver: false,
+      };
+    }
+
+    function parseActionFromMove(m, st) {
+      if (m.action && m.action.type) {
+        const a = { ...m.action };
+        if ((a.type === 'buy_visible' || a.type === 'reserve_visible') && a.slot === undefined && a.slot12 !== undefined) {
+          a.slot = slot12To18(a.slot12);
+        }
+        return a;
+      }
+      const kind = (m.kind || '').toLowerCase();
+      if (kind === 'take3' || kind === 'take_distinct') {
+        return { type: 'take_distinct', mask: Number(m.mask) };
+      }
+      if (kind === 'take2' || kind === 'take_two') {
+        return { type: 'take_two', color: Number(m.color) };
+      }
+      if (kind === 'buy_vis' || kind === 'buy_visible') {
+        let slot = m.slot18 !== undefined && m.slot18 >= 0 ? Number(m.slot18) : (m.slot12 !== undefined && m.slot12 >= 0 ? slot12To18(Number(m.slot12)) : -1);
+        if (slot < 0 && m.card_id >= 0) slot = st.board.findIndex((s) => s.cardId === m.card_id);
+        return { type: 'buy_visible', slot, cardId: m.card_id >= 0 ? m.card_id : st.board[slot]?.cardId };
+      }
+      if (kind === 'res_vis' || kind === 'reserve_visible') {
+        let slot = m.slot18 !== undefined && m.slot18 >= 0 ? Number(m.slot18) : (m.slot12 !== undefined && m.slot12 >= 0 ? slot12To18(Number(m.slot12)) : -1);
+        if (slot < 0 && m.card_id >= 0) slot = st.board.findIndex((s) => s.cardId === m.card_id);
+        return { type: 'reserve_visible', slot, cardId: m.card_id >= 0 ? m.card_id : st.board[slot]?.cardId };
+      }
+      if (kind === 'buy_res' || kind === 'buy_reserved') {
+        const pl = st.players[st.currentPlayer];
+        let idx = (m.reserved_idx !== undefined && m.reserved_idx >= 0) ? Number(m.reserved_idx) : -1;
+        if (idx < 0 && m.card_id >= 0) idx = pl.reserved.findIndex((r) => r.cardId === m.card_id);
+        if (idx < 0) idx = 0;
+        return { type: 'buy_reserved', idx, cardId: pl.reserved[idx]?.cardId ?? m.card_id };
+      }
+      if (kind === 'res_deck' || kind === 'reserve_deck') {
+        return { type: 'reserve_deck', tier: Number(m.tier ?? 0) };
+      }
+
+      // Fallback: parse from canonical key if supplied
+      if (m.key) {
+        const [prefix, valStr] = String(m.key).split('_');
+        const val = Number(valStr);
+        if (prefix === 'td') return { type: 'take_distinct', mask: val };
+        if (prefix === 't2') return { type: 'take_two', color: val };
+        if (prefix === 'bv') return { type: 'buy_visible', slot: val, cardId: st.board[val]?.cardId };
+        if (prefix === 'rv') return { type: 'reserve_visible', slot: val, cardId: st.board[val]?.cardId };
+        if (prefix === 'br') return { type: 'buy_reserved', idx: val, cardId: st.players[st.currentPlayer].reserved[val]?.cardId };
+        if (prefix === 'rd') return { type: 'reserve_deck', tier: val };
+      }
+
+      // Fallback: parse from human description string
+      const d = String(m.desc || m.label || '');
+      const t2m = /Take\s+2\s+(white|blue|green|red|black)/i.exec(d);
+      if (t2m) return { type: 'take_two', color: COLORS.indexOf(t2m[1].toLowerCase()) };
+      if (/^Take\s+/i.test(d)) {
+        let mask = 0;
+        COLORS.forEach((col, ci) => { if (new RegExp(`\\b${col}\\b`, 'i').test(d)) mask |= (1 << ci); });
+        if (mask > 0) return { type: 'take_distinct', mask };
+      }
+      const visMatch = /(Buy|Reserve)\s+T([123])-([1-4])/i.exec(d);
+      if (visMatch) {
+        const slot = (Number(visMatch[2]) - 1) * 6 + (Number(visMatch[3]) - 1);
+        const type = visMatch[1].toLowerCase() === 'buy' ? 'buy_visible' : 'reserve_visible';
+        return { type, slot, cardId: st.board[slot]?.cardId };
+      }
+      const blindMatch = /(?:Blind\s+Reserve\s+Tier|Reserve\s+T)\s*([123])/i.exec(d);
+      if (blindMatch) return { type: 'reserve_deck', tier: Number(blindMatch[1]) - 1 };
+      const resIdxMatch = /Buy\s+Reserved\s+#([1-3])/i.exec(d);
+      if (resIdxMatch) {
+        const idx = Number(resIdxMatch[1]) - 1;
+        return { type: 'buy_reserved', idx, cardId: st.players[st.currentPlayer].reserved[idx]?.cardId };
+      }
+      if (/Buy\s+Reserved/i.test(d)) {
+        const pl = st.players[st.currentPlayer];
+        const tierM = /T([123])/i.exec(d);
+        const colM = /(white|blue|green|red|black)/i.exec(d);
+        const vpM = /(\d+)\s*VP/i.exec(d);
+        let idx = pl.reserved.findIndex((r) => {
+          const c = cardById(r.cardId);
+          if (!c) return false;
+          if (tierM && c.tier !== Number(tierM[1]) - 1) return false;
+          if (colM && c.bonus_color !== colM[1].toLowerCase()) return false;
+          if (vpM && c.points !== Number(vpM[1])) return false;
+          return true;
+        });
+        if (idx < 0) idx = 0;
+        return { type: 'buy_reserved', idx, cardId: pl.reserved[idx]?.cardId };
+      }
+      return { type: 'pass' };
+    }
+
+    function normalizeMoveEntry(m, st) {
+      const action = parseActionFromMove(m, st);
+      const key = actionKey(action);
+      let evPct = normalizePercent(m.ev_pct ?? m.evPct ?? (m.ev !== undefined ? m.ev * 100 : 0));
+      let freqPct = normalizePercent(m.freq_pct ?? m.gto_pct ?? m.gtoPct ?? (m.gtoFreq !== undefined ? m.gtoFreq * 100 : 0));
+      let deltaEvPct = normalizePercent(m.delta_ev_pct ?? m.deltaEvPct ?? (m.deltaEv !== undefined ? m.deltaEv * 100 : 0));
+      if (evPct > 0 && evPct <= 1.0 && (m.ev_pct === undefined && m.evPct === undefined)) evPct *= 100;
+      const label = m.desc || m.label || describeAction(action, st);
+      return {
+        action,
+        key,
+        category: actionCategory(action),
+        label,
+        freqPct,
+        evPct,
+        deltaEvPct,
+        sims: Number(m.sims ?? m.visits ?? 0),
+        tags: Array.isArray(m.tags) ? m.tags : [],
+        equity4p: Array.isArray(m.equity_4p) ? normalizeEquity4p(m.equity_4p) : null,
+      };
+    }
+
+    function normalizePuzzle(raw, idx) {
+      const state = buildEngineState(raw);
+      const rawTop = raw.top_moves || raw.topMoves || [];
+      const topMoves = rawTop.map((m) => normalizeMoveEntry(m, state));
+      const rawAll = raw.all_moves || raw.allMoves || raw.legal_moves || [];
+      const allMoves = rawAll.map((m) => normalizeMoveEntry(m, state));
+
+      // Merge topMoves and allMoves into a lookup map keyed by canonical actionKey
+      const moveMap = new Map();
+      allMoves.forEach((m) => { if (!moveMap.has(m.key)) moveMap.set(m.key, m); });
+      topMoves.forEach((m) => moveMap.set(m.key, m));
+
+      // Ensure deltaEvPct is cleanly relative to bestEv
+      const bestEvPct = topMoves.length ? Math.max(...topMoves.map((m) => m.evPct)) : 25.0;
+      moveMap.forEach((m) => {
+        if (m.deltaEvPct === 0 && m.evPct < bestEvPct - 0.05) {
+          m.deltaEvPct = Number((m.evPct - bestEvPct).toFixed(1));
+        }
+      });
+
+      return {
+        id: Number(raw.id ?? (idx + 1)),
+        title: raw.title || `Puzzle #${idx + 1} · Round ${state.round}`,
+        theme: raw.theme || raw.category || 'Tactical',
+        difficulty: raw.difficulty || 'Hard',
+        seed: raw.seed ?? null,
+        round: state.round,
+        playerToMove: state.currentPlayer,
+        finalRound: state.finalRound,
+        endgameExact: !!(raw.endgame_exact ?? raw.endgameExact),
+        solverMode: raw.solver_mode || raw.solverMode || 'Hybrid SO-ISMCTS + 4p DCFR/RM+',
+        nashGapPct: Number(raw.nash_gap_pct ?? raw.nashGapPct ?? 0),
+        rootEquity: normalizeEquity4p(raw.root_equity || raw.rootEquity),
+        state,
+        topMoves,
+        moveMap,
+        bestEvPct,
+        explanation: raw.explanation || raw.coach_explanation || raw.coach_note || 'Follow the highest-EV line found by the 4-player DCFR + SO-ISMCTS solver.',
+        trapMove: raw.naive_trap_move || raw.trap_move || raw.trapMove || null,
+      };
+    }
+
+    function gradeFromDelta(lossAbs, isExactBest) {
+      if (isExactBest || lossAbs <= 0.5) return { grade: 'BEST', cls: 'grade-best', emoji: '🟩', color: '#34d399' };
+      if (lossAbs <= 1.5) return { grade: 'GOOD', cls: 'grade-good', emoji: '🟦', color: '#58c4dd' };
+      if (lossAbs <= 3.5) return { grade: 'INACCURACY', cls: 'grade-inaccuracy', emoji: '🟨', color: '#f4d03f' };
+      return { grade: 'BLUNDER', cls: 'grade-blunder', emoji: '🟥', color: '#fb7185' };
+    }
+
+    function computeTodayIndex(count) {
+      if (!count) return 0;
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.floor((todayUtc - LAUNCH_DATE_UTC) / 86400000);
+      return ((diffDays % count) + count) % count;
+    }
+
+    function activePuzzle() { return puzzles[currentIdx]; }
+
+    function updateStatsUI() {
+      const entries = Object.values(stats.solved);
+      const total = puzzles.length;
+      const solvedCount = entries.length;
+      const avgLoss = solvedCount
+        ? entries.reduce((acc, e) => acc + Math.abs(Number(e.deltaEvPct) || 0), 0) / solvedCount
+        : null;
+
+      const avgFmt = avgLoss === null ? '—' : (avgLoss < 0.05 ? '0.0%' : `-${avgLoss.toFixed(1)}%`);
+      $('stat-streak').textContent = String(stats.streak);
+      $('stat-avg').textContent = avgFmt;
+      $('stat-solved').textContent = `${solvedCount}/${total}`;
+
+      $('arch-solved').textContent = `${solvedCount}/${total}`;
+      $('arch-streak').textContent = String(stats.streak);
+      $('arch-best').textContent = String(stats.bestStreak);
+      $('arch-avg').textContent = avgFmt;
+    }
+
+    function selectPuzzle(idx, updateUrl = true) {
+      currentIdx = Math.max(0, Math.min(puzzles.length - 1, idx));
+      selectedGems = [];
+      hintUsed = false;
+      const pz = activePuzzle();
+      const saved = stats.solved[String(pz.id)];
+      if (saved) {
+        currentResult = { ...saved };
+      } else {
+        currentResult = null;
+      }
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        if (currentIdx === todayIdx) url.searchParams.delete('puzzle');
+        else url.searchParams.set('puzzle', String(pz.id));
+        window.history.replaceState({}, '', url.toString());
+      }
+      renderAll();
+    }
+
+    function submitMove(action) {
+      const pz = activePuzzle();
+      if (!pz || currentResult) return;
+      const key = actionKey(action);
+      const label = describeAction(action, pz.state);
+      const bestMove = pz.topMoves[0];
+      const matched = pz.moveMap.get(key);
+
+      let evPct;
+      let deltaEvPct;
+      if (matched) {
+        evPct = matched.evPct;
+        deltaEvPct = matched.deltaEvPct;
+      } else {
+        // Fallback live JS evaluation if the user picked an unranked legal move not included in JSON
+        const liveRep = solveGTOBrowser(pz.state, { simulations: 120, cfrIters: 90 });
+        const liveBest = liveRep.moves[0];
+        const liveUser = liveRep.moves.find((m) => m.key === key);
+        const worstTopDelta = pz.topMoves.length ? Math.min(...pz.topMoves.map((m) => m.deltaEvPct)) : -4.0;
+        const jsDelta = liveUser && liveBest ? (liveUser.ev - liveBest.ev) * 100 : (worstTopDelta - 1.5);
+        deltaEvPct = Math.min(-0.6, Math.min(jsDelta, worstTopDelta - 0.5));
+        evPct = Math.max(0, pz.bestEvPct + deltaEvPct);
+      }
+
+      const isExactBest = bestMove && key === bestMove.key;
+      const lossAbs = isExactBest ? 0 : Math.abs(Math.min(0, deltaEvPct));
+      const g = gradeFromDelta(lossAbs, isExactBest);
+
+      currentResult = {
+        key,
+        label: matched ? matched.label : label,
+        evPct: Number(evPct.toFixed(1)),
+        deltaEvPct: isExactBest ? 0.0 : Number((-lossAbs).toFixed(1)),
+        grade: g.grade,
+        cls: g.cls,
+        emoji: g.emoji,
+        color: g.color,
+        usedHint: hintUsed,
+        revealed: false,
+        timestamp: Date.now(),
+      };
+
+      // Update localStorage streak & solved record (only update streak on first solve of this puzzle!)
+      const pid = String(pz.id);
+      if (!stats.solved[pid]) {
+        if (g.grade === 'BEST' || g.grade === 'GOOD') {
+          stats.streak += 1;
+          if (stats.streak > stats.bestStreak) stats.bestStreak = stats.streak;
+        } else {
+          stats.streak = 0;
+        }
+        stats.solved[pid] = currentResult;
+        saveStats();
+      }
+      selectedGems = [];
+      renderAll();
+    }
+
+    function revealWithoutSolving() {
+      const pz = activePuzzle();
+      if (!pz || currentResult) return;
+      const top = pz.topMoves[0];
+      currentResult = {
+        key: '__revealed__',
+        label: 'Revealed GTO Solution',
+        evPct: top ? top.evPct : pz.bestEvPct,
+        deltaEvPct: 0.0,
+        grade: 'REVEALED',
+        cls: 'grade-inaccuracy',
+        emoji: '👀',
+        color: '#94a3b8',
+        usedHint: hintUsed,
+        revealed: true,
+        timestamp: Date.now(),
+      };
+      renderAll();
+    }
+
+    function clearHoverTargets() {
+      document.querySelectorAll('.hover-target').forEach((el) => el.classList.remove('hover-target'));
+    }
+
+    function highlightActionTarget(act) {
+      clearHoverTargets();
+      if (!act) return;
+      if (act.type === 'buy_visible' || act.type === 'reserve_visible') {
+        const el = document.querySelector(`.market-card[data-slot="${act.slot}"]`);
+        if (el) el.classList.add('hover-target');
+      } else if (act.type === 'reserve_deck') {
+        const el = document.querySelector(`.deck-slot[data-deck="${act.tier}"]`);
+        if (el) el.classList.add('hover-target');
+      } else if (act.type === 'take_distinct') {
+        for (let c = 0; c < 5; c++) {
+          if (act.mask & (1 << c)) {
+            const el = document.querySelector(`.chip-btn[data-chip="${c}"]`);
+            if (el) el.classList.add('hover-target');
+          }
+        }
+      } else if (act.type === 'take_two') {
+        const el = document.querySelector(`.chip-btn[data-chip="${act.color}"]`);
+        if (el) el.classList.add('hover-target');
+      } else if (act.type === 'buy_reserved') {
+        const el = document.querySelector(`.res-thumb[data-res-idx="${act.idx}"]`);
+        if (el) el.classList.add('hover-target');
+      }
+    }
+
+    function renderPuzzleSelect() {
+      const sel = $('puzzle-select');
+      sel.innerHTML = '';
+      puzzles.forEach((pz, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        const sv = stats.solved[String(pz.id)];
+        const mark = sv ? `${sv.emoji} ` : '';
+        const todayTag = i === todayIdx ? '★ ' : '';
+        opt.textContent = `${todayTag}${mark}#${pz.id} · ${pz.title}`;
+        if (i === currentIdx) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderAll() {
+      const pz = activePuzzle();
+      if (!pz) return;
+      const st = pz.state;
+      const p = st.currentPlayer;
+      const solved = !!currentResult;
+      const topMove = pz.topMoves[0];
+
+      updateStatsUI();
+      renderPuzzleSelect();
+
+      // Header pills & navigation
+      $('btn-prev-puzzle').disabled = currentIdx <= 0;
+      $('btn-next-puzzle').disabled = currentIdx >= puzzles.length - 1;
+      $('badge-today').classList.toggle('hidden', currentIdx !== todayIdx);
+      $('badge-theme').textContent = pz.theme;
+      const diffEl = $('badge-diff');
+      diffEl.textContent = pz.difficulty;
+      diffEl.className = 'tag-pill diff-' + String(pz.difficulty || 'hard').toLowerCase().replace(/[^a-z]/g, '');
+
+      // Turn ribbon
+      $('turn-label').innerHTML = `<strong style="color:${SEAT_COLORS[p]};">YOUR TURN: Player ${p + 1}</strong> · Round ${st.round}${st.finalRound ? ' · <span style="color:var(--red);font-weight:800;">FINAL ROUND</span>' : ''}`;
+      $('selection-hint').textContent = solved
+        ? `Puzzle #${pz.id} Complete · Gold glow = #1 GTO move`
+        : 'Click chips to Take 3/2 · click card to Buy/Reserve';
+      $('board-meta').textContent = pz.seed !== null ? `Base 4p · Seed ${pz.seed}` : 'Base 4p · 15 VP Race';
+
+      // Hover zoom helper
+      const zoomEl = $('card-zoom-popover');
+      const zoomImg = $('zoom-img');
+      const showZoom = (e, imgSrc, cap, sub, isSquare = false) => {
+        zoomImg.src = imgSrc;
+        zoomImg.classList.toggle('square-zoom', isSquare);
+        $('zoom-cap').textContent = cap;
+        $('zoom-sub').textContent = sub;
+        zoomEl.style.display = 'block';
+        const rect = e.currentTarget.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - 190, Math.max(12, rect.left + rect.width / 2 - 87));
+        const top = rect.top > 280 ? rect.top - 266 : rect.bottom + 10;
+        zoomEl.style.left = `${left}px`;
+        zoomEl.style.top = `${top}px`;
+      };
+      const hideZoom = () => { zoomEl.style.display = 'none'; };
+
+      // Nobles
+      const pRow = $('patrons-row');
+      pRow.innerHTML = '';
+      st.nobles.forEach((nid) => {
+        const nb = nobleById(nid);
+        const reqTxt = nb ? nb.req.map((v, c) => (v > 0 ? `${v} ${COLOR_LABELS[c]}` : null)).filter(Boolean).join(' · ') : '';
+        const wrap = document.createElement('span');
+        wrap.className = 'patron-wrap';
+        const img = document.createElement('img');
+        img.className = 'patron-img';
+        img.src = `./cards/nobles/${nid}.jpg`;
+        img.alt = `Noble N${nid} (+3 VP)`;
+        img.addEventListener('mouseenter', (e) => showZoom(e, img.src, `Noble N${nid} (+3 VP)`, `Requires: ${reqTxt}`, true));
+        img.addEventListener('mouseleave', hideZoom);
+        const tag = document.createElement('span');
+        tag.className = 'patron-tag';
+        tag.textContent = `N${nid}`;
+        wrap.appendChild(img);
+        wrap.appendChild(tag);
+        pRow.appendChild(wrap);
+      });
+
+      // Highlight masks ONLY AFTER SOLVE (no spoilers before reveal!)
+      let gtoChipMask = 0;
+      let userChipMask = 0;
+      if (solved && topMove) {
+        if (topMove.action.type === 'take_distinct') gtoChipMask = topMove.action.mask;
+        if (topMove.action.type === 'take_two') gtoChipMask = 1 << topMove.action.color;
+      }
+      if (solved && currentResult && !currentResult.revealed) {
+        const um = pz.moveMap.get(currentResult.key);
+        const ua = um ? um.action : null;
+        if (ua?.type === 'take_distinct') userChipMask = ua.mask;
+        if (ua?.type === 'take_two') userChipMask = 1 << ua.color;
+      }
+
+      // Bank Chips
+      const chipsRow = $('chips-row');
+      chipsRow.innerHTML = '';
+      for (let c = 0; c < 6; c++) {
+        const isGold = c === 5;
+        const cnt = isGold ? st.bankGold : st.bankGems[c];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip-btn';
+        btn.dataset.chip = String(c);
+        btn.disabled = isGold || solved || cnt <= 0;
+        const selCount = selectedGems.filter((x) => x === c).length;
+        if (selCount > 0) btn.classList.add('selected');
+        if (!isGold && (gtoChipMask & (1 << c))) btn.classList.add('gto-rec');
+        else if (!isGold && (userChipMask & (1 << c))) btn.classList.add('user-rec');
+        btn.innerHTML = `<img src="./cards/tokens/${isGold ? 'gold' : COLORS[c]}.jpg" alt="${isGold ? 'Gold' : COLOR_LABELS[c]}" /><span class="chip-cnt">${cnt}</span>${selCount > 0 ? `<span class="chip-sel-badge">+${selCount}</span>` : ''}`;
+        if (!isGold && !solved && cnt > 0) {
+          btn.addEventListener('click', () => {
+            if (selectedGems.length === 1 && selectedGems[0] === c && cnt >= 4) {
+              selectedGems.push(c);
+            } else if (selectedGems.includes(c)) {
+              selectedGems = selectedGems.filter((x) => x !== c);
+            } else if (selectedGems.length === 2 && selectedGems[0] === selectedGems[1]) {
+              selectedGems = [c];
+            } else if (selectedGems.length < 3) {
+              selectedGems.push(c);
+            }
+            renderAll();
+          });
+        }
+        chipsRow.appendChild(btn);
+      }
+
+      const canTake2 = selectedGems.length === 2 && selectedGems[0] === selectedGems[1];
+      const canTakeDistinct = selectedGems.length > 0 && new Set(selectedGems).size === selectedGems.length;
+      const availNonZero = st.bankGems.filter((g) => g > 0).length;
+      const validGemSelection = !solved && (canTake2 || (canTakeDistinct && selectedGems.length === Math.min(3, availNonZero)));
+      const confirmBtn = $('btn-confirm-gems');
+      confirmBtn.classList.toggle('hidden', !validGemSelection);
+      if (validGemSelection) {
+        confirmBtn.textContent = canTake2
+          ? `Submit: Take 2 ${COLOR_LABELS[selectedGems[0]]}`
+          : `Submit: Take ${selectedGems.map((c) => COLOR_LABELS[c]).join(' + ')}`;
+      }
+      $('btn-clear-gems').classList.toggle('hidden', solved || selectedGems.length === 0);
+
+      // Market Grid (Tier 3 down to Tier 1)
+      const grid = $('market-grid');
+      grid.innerHTML = '';
+      for (let tier = 2; tier >= 0; tier--) {
+        const row = document.createElement('div');
+        row.className = 'tier-row';
+
+        const deck = document.createElement('div');
+        deck.className = 'deck-slot';
+        deck.dataset.deck = String(tier);
+        const canBlindRes = !solved && st.decks[tier].length > 0 && st.players[p].reserved.length < 3;
+        const isDeckBest = solved && topMove?.action.type === 'reserve_deck' && topMove.action.tier === tier;
+        const isDeckUser = solved && currentResult?.key === `rd_${tier}` && !isDeckBest;
+        if (isDeckBest) deck.classList.add('gto-top');
+        if (isDeckUser) deck.classList.add('user-pick');
+
+        deck.innerHTML = `
+          <img src="./cards/backs/tier${tier + 1}.jpg" alt="Tier ${tier + 1} Deck" />
+          <span class="slot-tag">T${tier + 1}</span>
+          <span class="deck-cnt">${st.decks[tier].length}</span>
+          ${isDeckBest ? `<span class="card-badge">GTO #1</span>` : ''}
+          ${isDeckUser ? `<span class="card-badge pick">YOU</span>` : ''}
+          ${canBlindRes ? `<div class="card-hover-actions"><button class="mini-act res" data-blind="${tier}">Blind +G</button></div>` : ''}
+        `;
+        if (canBlindRes) {
+          deck.addEventListener('click', (e) => {
+            if (e.target.closest('[data-blind]')) return;
+            document.querySelectorAll('.touch-open').forEach((el) => { if (el !== deck) el.classList.remove('touch-open'); });
+            deck.classList.toggle('touch-open');
+          });
+          const blindBtn = deck.querySelector('[data-blind]');
+          if (blindBtn) blindBtn.addEventListener('click', (e) => { e.stopPropagation(); submitMove({ type: 'reserve_deck', tier }); });
+        }
+        row.appendChild(deck);
+
+        const flex = document.createElement('div');
+        flex.className = 'cards-flex';
+        for (let col = 0; col < 4; col++) {
+          const slotIdx = tier * 6 + col;
+          const sl = st.board[slotIdx];
+          const div = document.createElement('div');
+          div.className = 'market-card';
+          div.dataset.slot = String(slotIdx);
+          if (sl.cardId !== null) {
+            const card = cardById(sl.cardId);
+            const affordable = !solved && canAffordCard(st, p, card);
+            const canReserve = !solved && st.players[p].reserved.length < 3;
+            if (affordable) div.classList.add('affordable');
+
+            const isBestSlot = solved && topMove && (topMove.action.type === 'buy_visible' || topMove.action.type === 'reserve_visible') && topMove.action.slot === slotIdx;
+            const isUserSlot = solved && !isBestSlot && (currentResult?.key === `bv_${slotIdx}` || currentResult?.key === `rv_${slotIdx}`);
+            if (isBestSlot) div.classList.add('gto-top');
+            if (isUserSlot) div.classList.add('user-pick');
+
+            const bestKindLabel = isBestSlot ? (topMove.action.type === 'buy_visible' ? 'BUY' : 'RES') : '';
+            div.innerHTML = `
+              <img src="./cards/dev/${sl.cardId}.jpg" alt="Card ${sl.cardId}" />
+              <span class="slot-tag">${slotLabel(slotIdx)}</span>
+              ${isBestSlot ? `<span class="card-badge ${bestKindLabel === 'BUY' ? 'buy' : ''}">GTO ${bestKindLabel}</span>` : ''}
+              ${isUserSlot ? `<span class="card-badge pick">YOUR PICK</span>` : ''}
+              ${!solved && (affordable || canReserve) ? `<div class="card-hover-actions">
+                ${affordable ? `<button class="mini-act buy" data-act="buy">Buy</button>` : ''}
+                ${canReserve ? `<button class="mini-act res" data-act="res">Reserve +G</button>` : ''}
+              </div>` : ''}
+            `;
+            if (!solved && (affordable || canReserve)) {
+              div.addEventListener('click', (e) => {
+                if (e.target.closest('[data-act]')) return;
+                document.querySelectorAll('.touch-open').forEach((el) => { if (el !== div) el.classList.remove('touch-open'); });
+                div.classList.toggle('touch-open');
+              });
+              const buyBtn = div.querySelector('[data-act="buy"]');
+              if (buyBtn) buyBtn.addEventListener('click', (e) => { e.stopPropagation(); submitMove({ type: 'buy_visible', slot: slotIdx, cardId: sl.cardId }); });
+              const resBtn = div.querySelector('[data-act="res"]');
+              if (resBtn) resBtn.addEventListener('click', (e) => { e.stopPropagation(); submitMove({ type: 'reserve_visible', slot: slotIdx, cardId: sl.cardId }); });
+            }
+          }
+          flex.appendChild(div);
+        }
+        row.appendChild(flex);
+        grid.appendChild(row);
+      }
+
+      // Players Grid (Exact 224px fixed-height cards matching index.html, zero bounce!)
+      const pGrid = $('players-grid');
+      pGrid.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const pl = st.players[i];
+        const vp = pl.cardAndNoblePts;
+        const eq = pz.rootEquity[i];
+        const isActive = i === p;
+        const card = document.createElement('div');
+        card.className = 'p-card' + (isActive ? ' active' : '');
+        const bonHtml = pl.bonuses.map((v, c) => `<span class="sq c-${c}">${v}</span>`).join('');
+        const tokHtml = pl.gems.map((v, c) => `<span class="sq c-${c}" style="border-radius:50%;">${v}</span>`).join('') + `<span class="sq c-5" style="border-radius:50%;">${pl.gold}</span>`;
+        card.innerHTML = `
+          <div class="p-head">
+            <span class="p-name"><span class="p-dot" style="background:${SEAT_COLORS[i]};"></span>P${i + 1}${isActive ? '<span class="you-tag">YOU</span>' : ''}</span>
+            <span><span class="p-vp">${vp} VP</span><span class="p-eq">${eq.toFixed(1)}%</span></span>
+          </div>
+          <div class="mini-row"><span class="mini-lbl">Bon</span>${bonHtml}</div>
+          <div class="mini-row"><span class="mini-lbl">Tok ${playerTotalTokens(pl)}</span>${tokHtml}</div>
+          <div class="tray-lbl bought"><span>BOUGHT (${pl.purchasedCount || pl.purchased.length})</span><span>${pl.nobles.length ? `Nobles: ${pl.nobles.length}` : ''}</span></div>
+          <div class="bought-strip"></div>
+          <div class="tray-lbl reserved"><span>RESERVED (${pl.reserved.length}/3)</span></div>
+          <div class="res-strip"></div>
+        `;
+
+        // Bought cards + Nobles tray
+        const bStrip = card.querySelector('.bought-strip');
+        if (pl.nobles.length === 0 && pl.purchased.length === 0) {
+          if ((pl.purchasedCount || 0) > 0) {
+            const totalB = pl.bonuses.reduce((a, b) => a + b, 0);
+            bStrip.innerHTML = `<span class="tray-empty">${pl.purchasedCount} cards (${totalB} engine bonuses)</span>`;
+          } else {
+            bStrip.innerHTML = '<span class="tray-empty">No cards bought yet</span>';
+          }
+        } else {
+          pl.nobles.forEach((nid) => {
+            const nim = document.createElement('img');
+            nim.className = 'noble-mini';
+            nim.src = `./cards/nobles/${nid}.jpg`;
+            nim.alt = `Noble ${nid}`;
+            nim.addEventListener('mouseenter', (e) => showZoom(e, nim.src, `P${i + 1} Claimed Noble (+3 VP)`, 'Automatic +3 VP bonus', true));
+            nim.addEventListener('mouseleave', hideZoom);
+            bStrip.appendChild(nim);
+          });
+          pl.purchased.forEach((cid) => {
+            const cObj = cardById(cid);
+            if (!cObj) return;
+            const im = document.createElement('img');
+            im.className = 'bought-thumb';
+            im.src = `./cards/dev/${cid}.jpg`;
+            im.alt = `Bought T${cObj.tier + 1}`;
+            const bCol = cObj.bonus_color ? (cObj.bonus_color[0].toUpperCase() + cObj.bonus_color.slice(1)) : 'Special';
+            im.addEventListener('mouseenter', (e) => showZoom(e, im.src, `P${i + 1} Bought · T${cObj.tier + 1} (${cObj.points} VP)`, `Bonus: ${bCol}`, false));
+            im.addEventListener('mouseleave', hideZoom);
+            bStrip.appendChild(im);
+          });
+          requestAnimationFrame(() => { bStrip.scrollLeft = bStrip.scrollWidth; });
+        }
+
+        // Reserved cards tray (clickable to Buy Reserved when affordable for active player!)
+        const rStrip = card.querySelector('.res-strip');
+        if (pl.reserved.length === 0) {
+          rStrip.innerHTML = '<span class="tray-empty">None reserved</span>';
+        } else {
+          pl.reserved.forEach((rc, rIdx) => {
+            const cObj = cardById(rc.cardId);
+            if (!cObj) return;
+            const wrap = document.createElement('span');
+            wrap.className = 'res-wrap';
+            const im = document.createElement('img');
+            const canBuy = isActive && !solved && canAffordCard(st, p, cObj);
+            const isBestRes = solved && isActive && topMove?.action.type === 'buy_reserved' && topMove.action.idx === rIdx;
+            im.className = 'res-thumb' + (canBuy ? ' buyable' : '') + (isBestRes ? ' gto-top' : '');
+            if (isActive) im.dataset.resIdx = String(rIdx);
+            im.src = `./cards/dev/${rc.cardId}.jpg`;
+            im.alt = `Reserved #${rIdx + 1}`;
+            im.addEventListener('mouseenter', (e) => showZoom(e, im.src, `P${i + 1} Reserved #${rIdx + 1} · T${cObj.tier + 1} (${cObj.points} VP)`, canBuy ? 'Click to Buy Reserved!' : 'Locked in hand', false));
+            im.addEventListener('mouseleave', hideZoom);
+            if (canBuy) {
+              im.addEventListener('click', () => {
+                hideZoom();
+                submitMove({ type: 'buy_reserved', idx: rIdx, cardId: rc.cardId });
+              });
+            }
+            wrap.appendChild(im);
+            if (canBuy) {
+              const pip = document.createElement('span');
+              pip.className = 'res-buy-pip';
+              pip.textContent = 'BUY';
+              wrap.appendChild(pip);
+            }
+            rStrip.appendChild(wrap);
+          });
+        }
+        pGrid.appendChild(card);
+      }
+
+      // Right Panel: Challenge Header & Equity Bar
+      $('right-kicker').textContent = solved ? `PUZZLE #${pz.id} · SOLUTION REVEALED` : `DAILY PUZZLE #${pz.id} · YOUR MOVE`;
+        $('solver-meta').textContent = pz.endgameExact ? 'Exact Maxⁿ Endgame' : pz.solverMode;
+      $('puzzle-title').textContent = `#${pz.id} · ${pz.title}`;
+      $('puzzle-sub').textContent = solved
+        ? `Player ${p + 1} to move on Round ${st.round}. Review the Top-5 4p DCFR equilibrium lines below.`
+        : `You are Player ${p + 1} on Round ${st.round}. Find the #1 highest Win-EV move on the board!`;
+
+      $('eq-bar').innerHTML = pz.rootEquity.map((v, i) => `<div style="width:${Math.max(1, v).toFixed(1)}%;background:${SEAT_COLORS[i]};" title="P${i + 1}: ${v.toFixed(1)}%"></div>`).join('');
+      $('eq-legend').innerHTML = pz.rootEquity.map((v, i) => `<span style="color:${SEAT_COLORS[i]};${i === p ? 'font-weight:900;text-decoration:underline;' : ''}">P${i + 1} ${v.toFixed(1)}%</span>`).join('');
+
+      $('prompt-actions').classList.toggle('hidden', solved);
+      const hintEl = $('hint-banner');
+      if (!solved && hintUsed && topMove) {
+        const catNames = { buy: 'Buy a card (Visible or Reserved)', take3: 'Take 3 distinct gems', take2: 'Take 2 same-color gems', reserve: 'Reserve a card + Gold', other: 'Special move' };
+        hintEl.textContent = `💡 Hint: The #1 GTO move is "${catNames[topMove.category] || topMove.category}".`;
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+
+      // Reveal Section
+      const revEl = $('reveal-section');
+      revEl.classList.toggle('hidden', !solved);
+      if (solved) {
+        const vc = $('verdict-card');
+        vc.className = `verdict-card ${currentResult.cls}`;
+        $('verdict-badge').textContent = `${currentResult.grade} ${currentResult.emoji}`;
+        $('verdict-badge').style.color = currentResult.color;
+        $('verdict-ev').textContent = `Win EV: ${currentResult.evPct.toFixed(1)}%`;
+        const dVal = Math.abs(currentResult.deltaEvPct) < 0.05 ? '0.0%' : `${currentResult.deltaEvPct.toFixed(1)}%`;
+        $('verdict-delta').textContent = `ΔEV: ${dVal}`;
+        $('verdict-delta').style.color = Math.abs(currentResult.deltaEvPct) <= 0.5 ? 'var(--green)' : Math.abs(currentResult.deltaEvPct) <= 1.5 ? 'var(--blue)' : Math.abs(currentResult.deltaEvPct) <= 3.5 ? 'var(--gold)' : 'var(--red)';
+        $('verdict-move').innerHTML = currentResult.revealed
+          ? `Solution revealed · Best GTO move: <strong style="color:var(--gold);">${topMove?.label || '—'}</strong>`
+          : `You played: <strong>${currentResult.label}</strong>${topMove && currentResult.key !== topMove.key ? ` · Best was <strong style="color:var(--gold);">${topMove.label}</strong> (${topMove.evPct.toFixed(1)}%)` : ' · Exact #1 GTO match!'}`;
+
+        $('btn-next-after').classList.toggle('hidden', currentIdx >= puzzles.length - 1);
+        $('nash-meta').textContent = pz.nashGapPct > 0 ? `ε-Nash: ${pz.nashGapPct.toFixed(2)}%` : 'Exact Equilibrium';
+        $('coach-text').textContent = pz.explanation;
+        const trapEl = $('trap-note');
+        if (pz.trapMove) {
+          const tDesc = pz.trapMove.desc || pz.trapMove.label || 'Naive move';
+          const tDelta = pz.trapMove.delta_ev_pct !== undefined ? `${Number(pz.trapMove.delta_ev_pct).toFixed(1)}% ΔEV` : '';
+          const tEv = pz.trapMove.ev_pct !== undefined ? `${Number(pz.trapMove.ev_pct).toFixed(1)}% EV` : '';
+          if (pz.trapMove.why_trap) {
+            trapEl.textContent = `⚠ Common Trap (${tDesc}): ${pz.trapMove.why_trap}`;
+          } else {
+            let eqNote = '';
+            if (Array.isArray(pz.trapMove.equity_4p) && pz.trapMove.equity_4p.length === 4) {
+              const eq = normalizeEquity4p(pz.trapMove.equity_4p);
+              let maxOpp = -1, maxOppVal = -1;
+              for (let k = 0; k < 4; k++) {
+                if (k !== p && eq[k] > maxOppVal) { maxOppVal = eq[k]; maxOpp = k; }
+              }
+              if (maxOpp >= 0 && maxOppVal >= 45) eqNote = ` — hands P${maxOpp + 1} ${maxOppVal.toFixed(1)}% Win Equity!`;
+            }
+            trapEl.textContent = `⚠ Naive Trap: ${tDesc} drops to ${tEv} (${tDelta})${eqNote}`;
+          }
+          trapEl.classList.remove('hidden');
+        } else {
+          trapEl.classList.add('hidden');
+        }
+
+        // Top-5 Table
+        const tbody = $('top5-tbody');
+        tbody.innerHTML = '';
+        const shownKeys = new Set();
+        pz.topMoves.slice(0, 5).forEach((m, rankIdx) => {
+          shownKeys.add(m.key);
+          const tr = document.createElement('tr');
+          const isUser = !currentResult.revealed && currentResult.key === m.key;
+          if (rankIdx === 0) tr.classList.add('row-best');
+          if (isUser) tr.classList.add('row-user');
+          const dStr = Math.abs(m.deltaEvPct) < 0.05 ? '0.0%' : `${m.deltaEvPct.toFixed(1)}%`;
+          const dCol = Math.abs(m.deltaEvPct) < 0.05 ? 'var(--green)' : m.deltaEvPct > -1.5 ? 'var(--gold)' : 'var(--red)';
+          const tagsHtml = m.tags && m.tags.length
+            ? `<div class="move-tags">${m.tags.slice(0, 3).map((t) => `<span class="move-tag">${t}</span>`).join('')}</div>`
+            : '';
+          tr.innerHTML = `
+            <td style="font-weight:800;color:${rankIdx === 0 ? 'var(--gold)' : 'var(--muted)'};">#${rankIdx + 1}</td>
+            <td style="font-weight:600;">${m.label}${isUser ? ' <span style="color:var(--blue);font-size:10px;font-weight:800;">(YOU)</span>' : ''}${tagsHtml}</td>
+            <td style="white-space:nowrap;"><span class="freq-track"><span class="freq-fill" style="width:${Math.min(100, m.freqPct).toFixed(0)}%;"></span></span>${Math.round(m.freqPct)}%</td>
+            <td style="color:var(--green);font-weight:700;">${m.evPct.toFixed(1)}%</td>
+            <td style="color:${dCol};font-weight:700;">${dStr}</td>
+            <td style="color:var(--muted);font-size:10.5px;">${m.sims || '—'}</td>
+          `;
+          tr.addEventListener('mouseenter', () => highlightActionTarget(m.action));
+          tr.addEventListener('mouseleave', clearHoverTargets);
+          tbody.appendChild(tr);
+        });
+
+        // If user's played move was outside Top 5, append it at bottom
+        if (!currentResult.revealed && !shownKeys.has(currentResult.key)) {
+          const tr = document.createElement('tr');
+          tr.className = 'row-user';
+          const um = pz.moveMap.get(currentResult.key);
+          tr.innerHTML = `
+            <td style="font-weight:800;color:var(--blue);">YOU</td>
+            <td style="font-weight:600;">${currentResult.label}</td>
+            <td style="color:var(--muted);">0%</td>
+            <td style="color:var(--blue);font-weight:700;">${currentResult.evPct.toFixed(1)}%</td>
+            <td style="color:var(--red);font-weight:700;">${currentResult.deltaEvPct.toFixed(1)}%</td>
+            <td style="color:var(--muted);font-size:10.5px;">${um?.sims || '—'}</td>
+          `;
+          if (um) {
+            tr.addEventListener('mouseenter', () => highlightActionTarget(um.action));
+            tr.addEventListener('mouseleave', clearHoverTargets);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+
+      // Collapsible All Legal Moves Helper
+      const allLegal = legalActions(st).map((a) => ({
+        action: a,
+        key: actionKey(a),
+        category: actionCategory(a),
+        label: describeAction(a, st),
+      }));
+      $('legal-toggle-label').textContent = `${legalOpen ? 'Hide' : 'Show'} All Legal Moves (${allLegal.length})`;
+      $('legal-chevron').textContent = legalOpen ? '▴' : '▾';
+      $('btn-toggle-legal').setAttribute('aria-expanded', String(legalOpen));
+      $('legal-body').classList.toggle('hidden', !legalOpen);
+
+      if (legalOpen) {
+        const counts = { all: allLegal.length, buy: 0, take3: 0, take2: 0, reserve: 0 };
+        allLegal.forEach((m) => { if (counts[m.category] !== undefined) counts[m.category]++; });
+        if (legalFilter !== 'all' && counts[legalFilter] === 0) legalFilter = 'all';
+
+        const fBar = $('legal-filter-bar');
+        fBar.innerHTML = '';
+        [['all', `All (${counts.all})`], ['buy', `Buy (${counts.buy})`], ['take3', `Take 3 (${counts.take3})`], ['take2', `Take 2 (${counts.take2})`], ['reserve', `Reserve (${counts.reserve})`]].forEach(([k, lbl]) => {
+          if (k !== 'all' && counts[k] === 0) return;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'filter-pill' + (legalFilter === k ? ' active' : '');
+          b.textContent = lbl;
+          b.addEventListener('click', () => { legalFilter = k; renderAll(); });
+          fBar.appendChild(b);
+        });
+
+        $('legal-col-right').textContent = solved ? 'ΔEV' : 'Type';
+        const filtered = (legalFilter === 'all' ? allLegal : allLegal.filter((m) => m.category === legalFilter)).slice();
+        if (solved) {
+          filtered.sort((a, b) => (pz.moveMap.get(b.key)?.evPct ?? -999) - (pz.moveMap.get(a.key)?.evPct ?? -999));
+        }
+        const ltbody = $('legal-tbody');
+        ltbody.innerHTML = '';
+        const typeLabels = { buy: 'Buy', take3: 'Take 3', take2: 'Take 2', reserve: 'Reserve', other: 'Pass' };
+        filtered.forEach((m) => {
+          const tr = document.createElement('tr');
+          const matched = pz.moveMap.get(m.key);
+          let rightCell = `<span style="color:var(--muted);font-size:11px;">${typeLabels[m.category] || 'Move'}</span>`;
+          if (solved && matched) {
+            const dStr = Math.abs(matched.deltaEvPct) < 0.05 ? '0.0%' : `${matched.deltaEvPct.toFixed(1)}%`;
+            const dCol = Math.abs(matched.deltaEvPct) < 0.05 ? 'var(--green)' : matched.deltaEvPct > -1.5 ? 'var(--gold)' : 'var(--red)';
+            rightCell = `<strong style="color:${dCol};">${dStr}</strong>`;
+          }
+          tr.innerHTML = `<td style="font-weight:600;">${m.label}</td><td style="text-align:right;">${rightCell}</td>`;
+          tr.addEventListener('mouseenter', () => highlightActionTarget(m.action));
+          tr.addEventListener('mouseleave', clearHoverTargets);
+          if (!solved) {
+            tr.addEventListener('click', () => { clearHoverTargets(); submitMove(m.action); });
+          }
+          ltbody.appendChild(tr);
+        });
+      }
+    }
+
+    function renderArchiveModal() {
+      updateStatsUI();
+      const themes = ['All', ...Array.from(new Set(puzzles.map((p) => p.theme)))];
+      const fWrap = $('archive-theme-filters');
+      fWrap.innerHTML = '';
+      themes.forEach((th) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'filter-pill' + (archiveThemeFilter === th ? ' active' : '');
+        b.textContent = th;
+        b.addEventListener('click', () => { archiveThemeFilter = th; renderArchiveModal(); });
+        fWrap.appendChild(b);
+      });
+
+      const grid = $('archive-grid');
+      grid.innerHTML = '';
+      puzzles.forEach((pz, i) => {
+        if (archiveThemeFilter !== 'All' && pz.theme !== archiveThemeFilter) return;
+        const sv = stats.solved[String(pz.id)];
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'arch-item' + (i === currentIdx ? ' current' : '');
+        const statusHtml = sv
+          ? `<span style="color:${sv.color};">${sv.emoji} ${Math.abs(sv.deltaEvPct) < 0.05 ? '0.0%' : `${sv.deltaEvPct.toFixed(1)}%`}</span>`
+          : `<span style="color:var(--muted);">Unsolved</span>`;
+        item.innerHTML = `
+          <div class="arch-top">
+            <span style="color:var(--gold);">#${pz.id}${i === todayIdx ? ' · TODAY' : ''}</span>
+            ${statusHtml}
+          </div>
+          <div class="arch-title">${pz.title}</div>
+          <div class="arch-meta"><span>${pz.theme} · R${pz.round}</span><span>${pz.difficulty}</span></div>
+        `;
+        item.addEventListener('click', () => {
+          $('archive-modal').classList.add('hidden');
+          selectPuzzle(i);
+        });
+        grid.appendChild(item);
+      });
+    }
+
+    async function copyShareGrid() {
+      const pz = activePuzzle();
+      if (!pz || !currentResult) return;
+      const dVal = Math.abs(currentResult.deltaEvPct) < 0.05 ? '0.0%' : `${currentResult.deltaEvPct.toFixed(1)}%`;
+      const urlSuffix = currentIdx === todayIdx ? '' : `?puzzle=${pz.id}`;
+      const shareText = `Splendor GTO Daily #${pz.id} · ${dVal} ΔEV ${currentResult.emoji} · Streak ${stats.streak} · matthewlandonyin.com/demos/splendor-gto/daily.html${urlSuffix}`;
+
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareText);
+          copied = true;
+        }
+      } catch { /* fallback below */ }
+      if (!copied) {
+        const ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); copied = true; } catch {}
+        document.body.removeChild(ta);
+      }
+
+      const btn = $('btn-share');
+      btn.textContent = copied ? '✓ Copied Share Grid!' : 'Share Ready!';
+      btn.classList.add('success');
+      setTimeout(() => {
+        btn.textContent = '📋 Copy Share Grid';
+        btn.classList.remove('success');
+      }, 2200);
+    }
+
+    // Event bindings
+    $('puzzle-select').addEventListener('change', (e) => selectPuzzle(Number(e.target.value)));
+    $('btn-prev-puzzle').addEventListener('click', () => selectPuzzle(currentIdx - 1));
+    $('btn-next-puzzle').addEventListener('click', () => selectPuzzle(currentIdx + 1));
+    $('btn-today').addEventListener('click', () => selectPuzzle(todayIdx));
+    $('btn-archive').addEventListener('click', () => { renderArchiveModal(); $('archive-modal').classList.remove('hidden'); });
+    $('btn-close-archive').addEventListener('click', () => $('archive-modal').classList.add('hidden'));
+    $('archive-modal').addEventListener('click', (e) => { if (e.target === $('archive-modal')) $('archive-modal').classList.add('hidden'); });
+    $('btn-reset-stats').addEventListener('click', () => {
+      if (!window.confirm('Reset all locally saved Daily Puzzle stats and streaks?')) return;
+      stats = { solved: {}, streak: 0, bestStreak: 0 };
+      saveStats();
+      currentResult = null;
+      renderArchiveModal();
+      renderAll();
+    });
+
+    $('btn-confirm-gems').addEventListener('click', () => {
+      if (selectedGems.length === 2 && selectedGems[0] === selectedGems[1]) {
+        submitMove({ type: 'take_two', color: selectedGems[0] });
+      } else {
+        let mask = 0;
+        for (const c of selectedGems) mask |= (1 << c);
+        submitMove({ type: 'take_distinct', mask });
+      }
+    });
+    $('btn-clear-gems').addEventListener('click', () => { selectedGems = []; renderAll(); });
+
+    $('btn-hint').addEventListener('click', () => { hintUsed = true; renderAll(); });
+    $('btn-reveal').addEventListener('click', revealWithoutSolving);
+    $('btn-share').addEventListener('click', copyShareGrid);
+    $('btn-next-after').addEventListener('click', () => selectPuzzle(currentIdx + 1));
+    $('btn-retry').addEventListener('click', () => {
+      currentResult = null;
+      selectedGems = [];
+      hintUsed = false;
+      renderAll();
+    });
+
+    $('btn-toggle-legal').addEventListener('click', () => {
+      legalOpen = !legalOpen;
+      renderAll();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.market-card') && !e.target.closest('.deck-slot')) {
+        document.querySelectorAll('.touch-open').forEach((el) => el.classList.remove('touch-open'));
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') $('archive-modal').classList.add('hidden');
+    });
+
+    // Boot
+    async function boot() {
+      await loadCatalog('./catalog.json');
+      let rawList = null;
+      let fromJson = false;
+      try {
+        const res = await fetch('./daily_puzzles.json', { cache: 'no-cache' });
+        if (res.ok) {
+          const data = await res.json();
+          const arr = Array.isArray(data) ? data : (data.puzzles || []);
+          if (arr.length > 0) {
+            rawList = arr;
+            fromJson = true;
+          }
+        }
+      } catch { /* fallback to verified built-in puzzles */ }
+
+      const sourceList = rawList || FALLBACK_PUZZLES;
+      puzzles = sourceList.map((raw, i) => normalizePuzzle(raw, i));
+      $('puzzle-pack-badge').textContent = fromJson
+        ? `· ${puzzles.length} Verified Puzzles`
+        : `· ${puzzles.length} Preview Puzzles`;
+
+      todayIdx = computeTodayIndex(puzzles.length);
+
+      // Check URL ?puzzle=<id> or #<id>
+      const params = new URLSearchParams(window.location.search);
+      const qId = Number(params.get('puzzle') || window.location.hash.replace('#', ''));
+      let startIdx = todayIdx;
+      if (Number.isFinite(qId) && qId > 0) {
+        const found = puzzles.findIndex((p) => p.id === qId);
+        if (found >= 0) startIdx = found;
+      }
+      selectPuzzle(startIdx, false);
+    }
+
+    boot();
+  </script>
+</body>
+</html>

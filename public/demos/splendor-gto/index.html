@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b13'/%3E%3Cpolygon points='16,4 28,16 16,28 4,16' fill='%23f4d03f' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
   <title>4-Player Splendor GTO Solver — Live Interactive Demo · Matthew Yin</title>
   <style>
     :root {
@@ -99,7 +100,7 @@
 
     .card-panel {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px 14px;
+      border-radius: 12px; padding: 12px 14px; min-width: 0;
     }
     .section-kicker {
       font-size: 10.5px; font-weight: 800; letter-spacing: 0.9px;
@@ -108,8 +109,8 @@
     }
     .turn-ribbon {
       min-height: 36px; display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; padding: 6px 12px; border-radius: 9px; margin-bottom: 10px;
-      background: var(--panel-2); border: 1px solid var(--border); font-size: 12px;
+      gap: 8px; padding: 6px 12px; border-radius: 9px; margin-bottom: 10px;
+      background: var(--panel-2); border: 1px solid var(--border); font-size: 12px; flex-wrap: wrap;
     }
     #turn-label { white-space: nowrap; flex-shrink: 0; }
     #selection-hint { text-align: right; font-size: 11.5px; }
@@ -357,6 +358,163 @@
     .chap-btn:hover { border-color: var(--blue); }
     .chap-btn small { display: block; color: var(--blue); font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
     .hidden { display: none !important; }
+
+    /* Highlighted Daily Puzzle CTA in Top Nav */
+    .btn.daily-cta {
+      border-color: rgba(52, 211, 153, 0.72);
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.2), rgba(244, 208, 63, 0.16));
+      color: #a7f3d0;
+    }
+    .btn.daily-cta:hover {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.28), rgba(244, 208, 63, 0.26));
+      color: var(--gold);
+    }
+
+    /* Sleek Slide-Over Chronological Move History Drawer (zero tabletop layout bounce!) */
+    .history-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 360px;
+      max-width: 92vw;
+      z-index: 65;
+      background: rgba(11, 17, 30, 0.97);
+      backdrop-filter: blur(14px);
+      border-left: 1px solid var(--border-strong);
+      box-shadow: -18px 0 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .history-drawer.open {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+    .history-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(14, 20, 34, 0.92);
+    }
+    .history-head h2 {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.2px;
+    }
+    .history-head small {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .hist-row {
+      width: 100%;
+      text-align: left;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.14s, background 0.14s, transform 0.12s;
+    }
+    .hist-row:hover {
+      border-color: var(--blue);
+      background: rgba(88, 196, 221, 0.1);
+    }
+    .hist-row.current {
+      border-color: var(--gold);
+      background: rgba(244, 208, 63, 0.13);
+      box-shadow: 0 0 0 1px rgba(244, 208, 63, 0.3);
+    }
+    .hist-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+    }
+    .hist-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hist-step {
+      font-family: ui-monospace, Menlo, monospace;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .hist-seat {
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #090d16;
+    }
+    .hist-gto {
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 800;
+      background: rgba(244, 208, 63, 0.18);
+      color: var(--gold);
+      border: 1px solid rgba(244, 208, 63, 0.4);
+    }
+    .hist-vp {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .hist-vp.gain {
+      color: var(--green);
+    }
+    .hist-move {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    @media (max-width: 600px) {
+      .topbar { padding: 8px 10px; gap: 8px; }
+      .brand h1 { font-size: 14px; }
+      .brand small { font-size: 10px; }
+      .btn { padding: 5px 8px; font-size: 11.5px; }
+      .controls-bar { padding: 0 8px; }
+      .replay-bar { padding: 8px 10px; gap: 6px; }
+      .workspace { padding: 0 8px; gap: 10px; }
+      .card-panel { padding: 10px 9px; }
+      .replay-status { min-width: 0; font-size: 11px; }
+      .patrons-row { gap: 6px; min-height: 60px; }
+      .patron-img { height: 58px; }
+      .chip-btn { width: 38px; height: 38px; }
+      .chips-row { gap: 7px; }
+      .tier-row:not(.orient) { gap: 5px; overflow-x: visible; }
+      .tier-row:not(.orient) .cards-flex { gap: 5px; flex: 1; }
+      .tier-row:not(.orient) .deck-slot { flex: 0 0 calc((100% - 20px) / 5); width: calc((100% - 20px) / 5); min-width: 0; aspect-ratio: 5 / 7; }
+      .tier-row:not(.orient) .market-card { flex: 1 1 0; width: auto; min-width: 0; aspect-ratio: 5 / 7; }
+      .slot-tag { font-size: 7.5px; padding: 0 3px; }
+      .deck-cnt { font-size: 8.5px; padding: 0 4px; top: 3px; right: 3px; }
+    }
   </style>
 </head>
 <body>
@@ -370,7 +528,8 @@
     </div>
     <nav class="tabs">
       <button id="tab-demo" class="btn active" type="button">Live GTO Solver</button>
-      <button id="tab-clips" class="btn" type="button">🎬 Slow GTO Clips (3)</button>
+      <a class="btn daily-cta" href="./daily.html">🧩 Daily GTO Puzzle</a>
+      <button id="tab-clips" class="btn" type="button">🎬 Slow GTO Clips (7)</button>
       <button id="tab-video" class="btn" type="button">▶ Base 4p Video (10:36)</button>
       <a class="btn" href="./explorer.html">Visual Math Sandbox</a>
       <a class="btn" href="/media/splendor-gto/Splendor_4P_Base_GTO_Solver_Guide.pdf" target="_blank" rel="noopener">📄 Base Game PDF</a>
@@ -414,6 +573,7 @@
       <button id="btn-next" class="btn" type="button" title="Step forward (→)">▶</button>
       <button id="btn-end" class="btn" type="button" title="Jump to latest">⏭</button>
       <span id="replay-status" class="replay-status">Step 0 / 0 · Initial Deal</span>
+      <button id="btn-toggle-history" class="btn" type="button" title="Toggle Chronological Move History Drawer">📜 Move History (0)</button>
     </div>
 
     <main class="workspace">
@@ -519,6 +679,45 @@
         </div>
       </div>
     </div>
+
+    <div style="margin:30px 0 14px;">
+      <h2 style="font-size:19px;font-weight:800;margin-bottom:4px;">Expansion Clips (4) · Upgraded 4-Player Hybrid GTO (Cities · Trading Posts · The Orient · Strongholds)</h2>
+      <p style="color:var(--muted);font-size:13px;">Real upgraded pure-Rust Hybrid GTO expansion traces showing double-City tiebreaks, Coat-of-Arms power combos, 18-slot Orient free Cascades, and a live 3/3 Strongholds Conquest chain.</p>
+    </div>
+    <div style="display:grid;gap:22px;">
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--gold);">EXPANSION 1 OF 4 · CITIES (SEED 301 · ROUNDS 27–30 · 48s)</span><span>Double-City Lisbon B / Pisa B Showdown · P2 15–14 Victory</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip_Exp01_Cities_GTO.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--blue);">EXPANSION 2 OF 4 · TRADING POSTS (SEED 412 · ROUNDS 24–27 · 48s)</span><span>Live 5-Power Trading Posts Panel + Coat-of-Arms Stamps · P1 16 VP Win</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip_Exp02_Trading_Posts_GTO.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--green);">EXPANSION 3 OF 4 · THE ORIENT (SEED 503 · ROUNDS 24–28 · 57s)</span><span>18-Slot Board · Back-to-Back O3 Free Tier-2 Cascades + Double Gold · P2 15 VP Win</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip_Exp03_The_Orient_GTO.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--p4);">EXPANSION 4 OF 4 · STRONGHOLDS (SEED 602 · ROUNDS 24–27 · 45s)</span><span>Colored Tower Badges · Step 98 Live 3/3 Conquest Chain · P4 15 VP Win</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip_Exp04_Strongholds_GTO.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- TAB 3: 3BLUE1BROWN-STYLE MANIM EPISODE -->
@@ -530,6 +729,17 @@
     </div>
     <div class="chapters" id="video-chapters"></div>
   </section>
+
+  <aside id="history-drawer" class="history-drawer" aria-label="Chronological Move History">
+    <div class="history-head">
+      <div>
+        <h2>Chronological Move History</h2>
+        <small id="history-sub">Click any turn to jump replay scrubber</small>
+      </div>
+      <button id="btn-close-history" class="btn" type="button" style="padding:4px 9px;">✕</button>
+    </div>
+    <div id="history-list" class="history-list"></div>
+  </aside>
 
   <div id="card-zoom-popover">
     <img id="zoom-img" src="" alt="" />
@@ -563,6 +773,7 @@
     let autoTimer = null;
     let lastGrade = null;
     let moveFilter = 'all';
+    let historyOpen = false;
 
     const $ = (id) => document.getElementById(id);
 
@@ -572,7 +783,18 @@
       stopAuto();
       selectedGems = [];
       lastGrade = null;
-      timeline = [{ state: st, label }];
+      timeline = [{
+        state: st,
+        label,
+        actor: null,
+        round: st.round,
+        actionText: label,
+        isGto: false,
+        vpDelta: 0,
+        vpAfter: null,
+        nobleDelta: 0,
+        grade: null,
+      }];
       cursor = 0;
       syncExpansionPills(st.expansions);
       solveAndRender();
@@ -600,10 +822,26 @@
 
       const nextSt = cloneState(prevSt);
       const actor = prevSt.currentPlayer;
-      const lbl = `P${actor + 1}${isGto ? ' (GTO)' : ''}: ${describeAction(action, prevSt)}`;
+      const actionText = describeAction(action, prevSt);
+      const vpBefore = playerTotalPoints(prevSt.players[actor], prevSt.expansions);
+      const noblesBefore = prevSt.players[actor].nobles.length;
+      const lbl = `P${actor + 1}${isGto ? ' (GTO)' : ''}: ${actionText}`;
       applyAction(nextSt, action);
+      const vpAfter = playerTotalPoints(nextSt.players[actor], nextSt.expansions);
+      const nobleDelta = nextSt.players[actor].nobles.length - noblesBefore;
       if (cursor + 1 < timeline.length) timeline = timeline.slice(0, cursor + 1);
-      timeline.push({ state: nextSt, label: lbl });
+      timeline.push({
+        state: nextSt,
+        label: lbl,
+        actor,
+        round: prevSt.round,
+        actionText,
+        isGto,
+        vpDelta: vpAfter - vpBefore,
+        vpAfter,
+        nobleDelta,
+        grade: lastGrade ? { verdict: lastGrade.verdict, color: lastGrade.color } : null,
+      });
       cursor = timeline.length - 1;
       selectedGems = [];
       solveAndRender();
@@ -632,6 +870,12 @@
       slider.max = String(Math.max(0, timeline.length - 1));
       slider.value = String(cursor);
       $('replay-status').textContent = `Step ${cursor} / ${timeline.length - 1} · ${timeline[cursor].label}`;
+      const histBtn = $('btn-toggle-history');
+      if (histBtn) {
+        histBtn.textContent = `📜 Move History (${Math.max(0, timeline.length - 1)})`;
+        histBtn.classList.toggle('active', historyOpen);
+      }
+      renderHistoryDrawer();
 
       // Turn ribbon
       $('turn-label').innerHTML = st.gameOver
@@ -1004,19 +1248,84 @@
       }
     });
 
-    // Replay scrubbing
+    // Replay scrubbing & Chronological Move History Drawer
     const seek = (idx) => {
       stopAuto();
       cursor = Math.max(0, Math.min(timeline.length - 1, idx));
       selectedGems = [];
       solveAndRender();
     };
+
+    function renderHistoryDrawer() {
+      const drawer = $('history-drawer');
+      if (!drawer) return;
+      drawer.classList.toggle('open', historyOpen);
+      const totalMoves = Math.max(0, timeline.length - 1);
+      $('history-sub').textContent = `${totalMoves} move${totalMoves === 1 ? '' : 's'} recorded · Click any row to jump`;
+      if (!historyOpen) return;
+
+      const list = $('history-list');
+      list.innerHTML = '';
+      timeline.forEach((entry, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hist-row' + (idx === cursor ? ' current' : '');
+        const isInit = entry.actor === null || entry.actor === undefined;
+        const seatHtml = isInit
+          ? `<span class="hist-seat" style="background:#94a3b8;">START</span>`
+          : `<span class="hist-seat" style="background:${SEAT_COLORS[entry.actor]};">P${entry.actor + 1}</span>`;
+        const gtoHtml = entry.isGto ? `<span class="hist-gto">GTO</span>` : (entry.grade ? `<span class="hist-gto" style="color:${entry.grade.color};border-color:${entry.grade.color};background:transparent;">${entry.grade.verdict}</span>` : '');
+        let vpHtml = '';
+        if (isInit) {
+          const vps = entry.state.players.map((pl) => playerTotalPoints(pl, entry.state.expansions)).join('/');
+          vpHtml = `<span class="hist-vp">VP ${vps}</span>`;
+        } else if (entry.vpDelta > 0) {
+          const nbTag = entry.nobleDelta > 0 ? ' ★Noble' : '';
+          vpHtml = `<span class="hist-vp gain">+${entry.vpDelta} VP → ${entry.vpAfter} VP${nbTag}</span>`;
+        } else {
+          vpHtml = `<span class="hist-vp">${entry.vpAfter} VP</span>`;
+        }
+        btn.innerHTML = `
+          <div class="hist-top">
+            <span class="hist-left">
+              <span class="hist-step">#${idx} · R${entry.round}</span>
+              ${seatHtml}
+              ${gtoHtml}
+            </span>
+            ${vpHtml}
+          </div>
+          <div class="hist-move">${entry.actionText || entry.label}</div>
+        `;
+        btn.addEventListener('click', () => seek(idx));
+        list.appendChild(btn);
+      });
+      const activeEl = list.querySelector('.hist-row.current');
+      if (activeEl) requestAnimationFrame(() => activeEl.scrollIntoView({ block: 'nearest' }));
+    }
+
+    $('btn-toggle-history').addEventListener('click', () => {
+      historyOpen = !historyOpen;
+      renderHistoryDrawer();
+      $('btn-toggle-history').classList.toggle('active', historyOpen);
+    });
+    $('btn-close-history').addEventListener('click', () => {
+      historyOpen = false;
+      renderHistoryDrawer();
+      $('btn-toggle-history').classList.remove('active', false);
+    });
+
     $('btn-start').addEventListener('click', () => seek(0));
     $('btn-prev').addEventListener('click', () => seek(cursor - 1));
     $('btn-next').addEventListener('click', () => seek(cursor + 1));
     $('btn-end').addEventListener('click', () => seek(timeline.length - 1));
     $('replay-slider').addEventListener('input', (e) => seek(Number(e.target.value)));
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && historyOpen) {
+        historyOpen = false;
+        renderHistoryDrawer();
+        $('btn-toggle-history').classList.remove('active', false);
+        return;
+      }
       if ($('view-demo').classList.contains('hidden')) return;
       if (e.key === 'ArrowLeft') seek(cursor - 1);
       if (e.key === 'ArrowRight') seek(cursor + 1);
@@ -1033,7 +1342,11 @@
         $(`tab-${t}`).classList.toggle('active', t === name);
         $(`view-${t}`).classList.toggle('hidden', t !== name);
       });
-      if (name !== 'demo') stopAuto();
+      if (name !== 'demo') {
+        stopAuto();
+        historyOpen = false;
+        renderHistoryDrawer();
+      }
       if (name === 'demo') pauseAllVideos();
       if (name === 'clips') epVideo.pause();
       if (name === 'video') document.querySelectorAll('.gto-clip-video').forEach((v) => v.pause());
