@@ -116,21 +116,21 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
   {
     id: 'guandan-solver',
     slug: 'guandan-solver',
-    title: 'Guan Dan AI Solver (DanZero-v4)',
+    title: 'Guan Dan AI Solver (DanZero-v5)',
     tagline:
-      'Full Pagat-rules Guan Dan engine, 128D PyTorch Counterfactual Self-Play Residual MLP (166,407 params, 105,500 hands), Bayesian belief CRN IS-MCTS, and exact PIMC α–β endgame solver — with playable browser demo and 3D explainer.',
+      'Full Pagat-rules Guan Dan engine, 192D PyTorch CTDE Cross-Action Set-Context ResNet (766,344 params, +56.9 Elo / 58.12% WR over DanZero-v4 Master across 100,000 duplicate games), Bayesian beliefs, and expanded Win-First exact PIMC α–β endgame solver.',
     summary:
-      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v4 encodes hands, unseen deck counts, active level order, bomb-tier power, seat-order blocking, and pass-history beliefs into a 128D level-invariant vector with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach, Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
+      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v5 encodes hands, combo inventory, 4-to-Straight-Flush draws, unseen deck counts, active level order, bomb-tier power, seat-order blocking, partner affinity, and pass-history beliefs into a 192D level-invariant vector with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach, Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
     architecture:
-      'Level-invariant 128D feature encoder feeding a 166,407-parameter 3-layer Residual MLP (128 → 256 × 3 → Q + 6Cls, SiLU + skip connections) trained across 105,500 self-play league hands (4,072,414 state-action samples) via 4-way CRN Counterfactual Action-Contrast, Retrace/Watkins TD(λ), and Polyak EMA on Apple Silicon MPS GPU. Paired at inference time with zero-dependency TypeScript forward passes (1.19 MB weights), action-history Bayesian belief CRN IS-MCTS rollouts, 2v2 partner-momentum, and an exact PIMC α–β endgame solver achieving 76.00% live TS WR (+1.610 avg levels) across all 13 levels at 12.5 ms/turn — verified across 92/92 tests and a 500-game multi-level stress audit (43,426 decisions, 152 tribute returns, 0 critical blunders).',
+      'Level-invariant 192D feature encoder feeding a 766,344-parameter Cross-Action Set-Context ResNet (192 → 384 × 2 → [Mean+Max Context Pool] → 384 → Q + 6Cls + V(s)) trained via PerfectDou-style CTDE (512-wide 4-hand Oracle Critic), dense counterfactual menu advantages, 4-way CRN rollouts, and Win-First payoff shaping across 82,000 self-play league hands (3,120,117 evaluations) on Apple Silicon MPS GPU. Paired at inference time with flat Float64Array TypeScript forward passes (5.46 MB weights), positive-play + pass-history Bayesian beliefs, calibrated 0.15× tactical priors + hard zero-blunder safety invariants, and an expanded Win-First exact PIMC α–β endgame solver (≤ 20 active cards) — beating frozen DanZero-v4 Master 58.12% ± 0.26% WR (+56.9 Elo, +0.3114 lv, z = 61.82) across 100,000 duplicate 2v2 games at 9.26 ms/turn (1.94× faster), with 92/92 tests and 0 critical blunders across 500 multi-level audit hands (42,360 decisions).',
     highlights: [
-      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v4 neural engine, exact PIMC α–β endgame solver, live Auto ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
-      'Held-out 2v2 duplicate benchmarks (raw neural policy): 69.17% WR (+1.245 avg levels, 40.83% 1–2 double wins) over 600g vs. Strong Heuristic, 57.50% WR (+0.485) over 400g vs. frozen DanZero-v3, and 99.00% WR (+3.850, 95.00% double wins) over 400g vs. Greedy — rising to 76.00% WR (+1.610, 43.0% double wins) at 12.5 ms/turn with the full live TS solver across all 13 levels.',
-      'Verified by 92/92 unit & adversarial tactical tests and 0 critical blunders / 0 exceptions across a 500-game multi-level stress audit (43,426 decisions, 152 tribute returns), paired with an updated 1:54 1080p 3Blue1Brown-style 3D Three.js explainer.'
+      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v5 192D neural engine, expanded Win-First exact PIMC α–β endgame solver, live Auto ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
+      '100,000-game duplicate 2v2 showdown (50,000 unseen deals × 2 swaps across all 13 levels): DanZero-v5 Master beats frozen DanZero-v4 Master 58.12% ± 0.26% WR (+56.9 Elo, +0.3114 lv, z = +61.82, sweeps 13,343–31,433–5,224, 26.22% vs 19.41% 1–2 double wins) while running 1.94× faster (9.26 vs 17.99 ms/turn). Raw neural net also scores 73.67% WR (+1.625 lv, 44.5% double wins) over 600g vs Strong Heuristic and 99.75% WR (399–1) vs Greedy.',
+      'Verified to 0.000e+00 Python↔TypeScript 192D parity, 92/92 unit & adversarial tactical tests, and 0 critical blunders / 0 exceptions across a 500-game multi-level stress audit (42,360 decisions, 162 tribute returns), accompanied by a 1:54 1080p 3Blue1Brown-style 3D Three.js explainer.'
     ],
     year: '2026',
     category: 'Applied AI & Voice',
-    stack: ['PyTorch', 'TypeScript', 'Residual MLP', 'PIMC α–β + Bayesian CRN', 'React'],
+    stack: ['PyTorch', 'TypeScript', 'CTDE Set-Context ResNet', 'Exact PIMC α–β', 'React'],
     featured: true,
     sortOrder: 2,
     visibility: 'public',
