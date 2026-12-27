@@ -1211,8 +1211,10 @@
           + (picked > 0 ? ' selected' : '')
           + (flashGems.has(c) ? ' bot-flash' : '')
           + (!isHumanTurn || st.phase !== 'main_action' || c === 5 || cnt === 0 ? ' disabled' : '');
+        const tokFile = c < 5 ? COLORS[c] : 'gold';
+        const tokLbl = c < 5 ? COLOR_LABELS[c] : 'Gold';
         btn.innerHTML = `
-          <img src="./cards/tokens/${COLORS[c]}.jpg" alt="${COLOR_LABELS[c]}" />
+          <img src="./cards/tokens/${tokFile}.jpg" alt="${tokLbl}" />
           <span class="chip-cnt">${cnt}</span>
           ${picked > 0 ? `<span class="chip-pick">+${picked}</span>` : ''}
         `;
