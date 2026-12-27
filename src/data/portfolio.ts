@@ -75,21 +75,21 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
   {
     id: 'guandan-solver',
     slug: 'guandan-solver',
-    title: 'Guan Dan AI Solver (DanZero-v2)',
+    title: 'Guan Dan AI Solver (DanZero-v3)',
     tagline:
-      'Full Pagat-rules Guan Dan engine, PyTorch Residual MLP (127,687 params), and Common-Random-Numbers IS-MCTS solver — with playable browser demo and 3Blue1Brown-style 3D explainer.',
+      'Full Pagat-rules Guan Dan engine, 128D PyTorch Self-Play League Residual MLP (166,407 params), Bayesian belief CRN IS-MCTS, and exact endgame solver — with playable browser demo and 3D explainer.',
     summary:
-      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v2 encodes hands, unseen deck counts, active level order, and hand-partition deltas into a 112D level-invariant vector with exact 0.000e+0 Python-to-TypeScript parity — powering an in-browser game table, ML Strategy Calculator, Tribute Return Advisor, and live WebSocket multiplayer server.',
+      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v3 encodes hands, unseen deck counts, active level order, bomb-tier power, seat-order blocking, and pass-history beliefs into a 128D level-invariant vector with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach, Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
     architecture:
-      'Level-invariant 112D feature encoder feeding a 127,687-parameter 3-layer Residual MLP (SiLU + skip connections) trained with SmoothL1 + cross-entropy + ListNet ranking loss and explicit negative blunder rollouts to prevent Trick-1 bomb extrapolation hallucinations. Paired at inference time with zero-dependency TypeScript forward passes (<0.2 ms) and Common-Random-Numbers (CRN) determinized IS-MCTS rollouts over identical hidden-card deals.',
+      'Level-invariant 128D feature encoder feeding a 166,407-parameter 3-layer Residual MLP (128 → 256 × 3 → Q + 6Cls, SiLU + skip connections) trained across 35,500 self-play league hands (1,428,034 samples) via Double-Q TD(λ) DMC on Apple Silicon MPS GPU. Paired at inference time with <0.2 ms zero-dependency TypeScript forward passes (1.19 MB weights), action-history Bayesian belief CRN IS-MCTS rollouts, and a fast 1–2 ply dedicated endgame solver verified across 65 tests and 200 audited bot games (0 critical blunders over 17,268 decisions).',
     highlights: [
-      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, live ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
-      '200-game 2v2 duplicate tournament benchmark (same 4 dealt hands played twice with teams rotated 90°): 98.5% win rate vs. Greedy (+3.79 avg levels) and 51.0% win rate vs. Strong Heuristic.',
-      'Includes a 1080p 3Blue1Brown-style 3D Three.js explainer episode walking through the 112D vectors, level invariance, 127,687 weights, Trick-1 bomb loss correction, and 2v2 duplicate testing.'
+      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v3 neural engine, live Auto ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
+      '400-game held-out 2v2 duplicate tournament benchmark (200 unseen deals × 2 seat-swapped games): 59.25% win rate (+0.59 avg levels, 32.25% 1–2 double wins) vs. Strong Heuristic and 98.75% win rate (+3.81 avg levels, 93.25% double wins) vs. Greedy.',
+      'Bayesian belief CRN search + exact endgame solver verified by 65/65 unit & tactical audit tests and 0 critical blunders across 200 simulated bot games (17,268 decisions), paired with a 1080p 3Blue1Brown-style 3D Three.js explainer.'
     ],
     year: '2026',
     category: 'Applied AI & Voice',
-    stack: ['PyTorch', 'TypeScript', 'Residual MLP', 'CRN IS-MCTS', 'React'],
+    stack: ['PyTorch', 'TypeScript', 'Residual MLP', 'Bayesian CRN IS-MCTS', 'React'],
     featured: true,
     sortOrder: 2,
     visibility: 'public',
@@ -100,7 +100,7 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
     videoUrl: '/media/guandan-solver/GuanDan_AI_3Blue1Brown_Episode.mp4',
     videoPoster: '/media/guandan-solver/episode_poster.png',
     videoCaption:
-      'Inside a Guan Dan AI — 1080p 3Blue1Brown-style Three.js explainer covering 112D level-invariant vectors, the 127,687-parameter Residual MLP, Trick-1 bomb loss correction, and 2v2 duplicate tournaments (1:47).',
+      'Inside a Guan Dan AI — 1080p 3Blue1Brown-style Three.js explainer covering the foundational level-invariant state-action encoder, Residual MLP architecture (now scaled to DanZero-v3: 128D, 166,407 params), Trick-1 bomb loss correction, and 2v2 duplicate tournaments (1:47).',
     videoChapters: [
       { time: 0.0, label: '0:00', title: 'Inside a Guan Dan AI' },
       { time: 16.5, label: '0:16', title: '112D State-Action Vector' },
