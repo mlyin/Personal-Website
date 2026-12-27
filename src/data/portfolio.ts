@@ -29,6 +29,47 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
 
 export const FEATURED_PROJECTS: PortfolioProject[] = [
   {
+    id: 'local-gto-studio',
+    slug: 'local-gto-studio',
+    title: 'Local GTO Studio & Live Arena',
+    tagline:
+      'Zero-dependency Rust poker solver, Study UI, and Live Bot Arena across HU–9-Max NLHE, 4–9 Max PLO4, and 2–10 Max Double-Board Bomb Pots — with live Cloud Run arena and 3D explainer.',
+    summary:
+      'A strictly local, zero-external-crate Rust equilibrium solver paired with a SQLite flop cache, GTO-Wizard-style Study UI, and live Cloud Run Bot Arena. Solves heads-up through 9-Max No-Limit Hold’em (8–200bb, uneven stacks, UTG/Mississippi straddles, BB antes, and 3–6 way multiway pots), and now extends to full 4–9 Max Pot-Limit Omaha (PLO4) and 2–10 Max Double-Board PLO4 Bomb Pots (DBBP) with exact 50/50 split-pot payoffs, exploitative multiway seat-lock personas, and real-time EV-loss grading.',
+    architecture:
+      'Pure Rust vectorized DCFR for exact 1,326-combo NLHE postflop trees with SPR-aware geometric turn sizing and suit isomorphism, plus external-sampling multiway MCCFR (3–6 seats) with k-means bucketing. For Double-Board PLO4 Bomb Pots across up to 10 seats, hands map onto an ordered 10×10 = 100 (Board A × Board B) joint bucket surface separating Scoop (Nuts/Nuts), Freeroll (Nuts/Draw), and Bare Half (Nuts/Dead quartering risk). Recent solver milestones add exact Bayesian ancestor-path reach conditioning over 2,400-deal card-removal rollouts, multi-epoch DCFR regret delta merging (eliminating intra-worker discount sign inversion), multiway seat_locks exploitative personas (fold/raise/lead/bare-half aggression), multi-street range carry, and a hero_only wire mode that compresses 9-way DBBP payloads from ~10 MB down to ~3 KB (< 8 KB).',
+    highlights: [
+      'Live Cloud Run Bot Arena (6–9 Max uneven/deep stacks, real-time solver thinking, EV-loss grading) and full /study UI (4–9 Max, Multiway, Aggregate Reports, HH Analyzer, Drill, ICM, and Node-Locking) running on a lightweight 74.4 MiB warm-start container.',
+      'Verified NLHE calibration: 1.15pp preflop MAE across 75 6-Max 100bb anchors, As7d2c UTG vs BB SRP within +0.02bb root EV and 2.4pp C-bet frequency error (0.2%–1.2% pot exploitability), and 65,381 flops presolved across a 4-Mac cluster for 79–132ms SQLite cache hits.',
+      'Full 4–9 Max PLO4 & 2–10 Max Double-Board Bomb Pot solver with 10×10 Scoop/Freeroll/Bare-Half bucketing, exact Bayesian ancestor-path reach, 1-click multiway seat_locks exploit presets, #plo Study UI view, and 3 KB hero_only wire mode — explained in a 2:21 1080p 3D Three.js episode.'
+    ],
+    year: '2026',
+    category: 'Markets & Quant',
+    stack: ['Rust', 'DCFR / MCCFR', 'NLHE · PLO4 · DBBP', 'SQLite', 'Cloud Run'],
+    featured: true,
+    sortOrder: 0,
+    visibility: 'private',
+    status: 'Live Arena · Study UI · 3D Video',
+    repoUrl: '',
+    liveUrl: 'https://gto-live-arena-anqrkxjyra-ue.a.run.app',
+    sandboxUrl: 'https://gto-live-arena-anqrkxjyra-ue.a.run.app/study',
+    sandboxLabel: 'Open GTO Study UI',
+    coverImage: '/images/cover_local_gto.jpg',
+    videoUrl: '/media/local-gto/LocalGTO_3D_Episode.mp4',
+    videoPoster: '/media/local-gto/episode_poster.png',
+    videoCaption:
+      'Inside Local GTO Studio — 1080p 3Blue1Brown-style Three.js explainer covering the zero-dependency Rust engine, 1,326-combo NLHE DCFR calibration & 65,381-flop 4-Mac cluster, the 10×10 Double-Board PLO4 Scoop/Freeroll/Bare-Half grid, exact Bayesian ancestor-path reach & multi-epoch DCFR delta merging, multiway seat_locks exploits, 3 KB hero_only wire compression, and the live Cloud Run Bot Arena (2:21).',
+    videoChapters: [
+      { time: 0.0, label: '0:00', title: 'Zero-Dependency Rust Engine' },
+      { time: 23.34, label: '0:23', title: 'NLHE DCFR & 4-Mac Cluster' },
+      { time: 52.78, label: '0:53', title: 'Double-Board PLO4 10×10 Grid' },
+      { time: 78.99, label: '1:19', title: 'Bayesian Reach & DCFR Deltas' },
+      { time: 101.75, label: '1:42', title: 'Seat Locks & 3 KB Wire Mode' },
+      { time: 126.24, label: '2:06', title: 'Live Bot Arena & Study UI' }
+    ],
+    updatedAt: UPDATED_AT
+  },
+  {
     id: 'splendor-gto-solver',
     slug: 'splendor-gto-solver',
     title: '4-Player Splendor GTO Solver',

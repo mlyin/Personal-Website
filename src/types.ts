@@ -67,6 +67,7 @@ export interface PortfolioProject {
   pdfUrl?: string;
   pdfLabel?: string;
   sandboxUrl?: string;
+  sandboxLabel?: string;
   updatedAt: string;
 }
 

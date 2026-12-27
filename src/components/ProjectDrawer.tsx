@@ -129,9 +129,11 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
           {project.sandboxUrl && (
             <a
               href={project.sandboxUrl}
+              target={isExternal(project.sandboxUrl) ? '_blank' : undefined}
+              rel={isExternal(project.sandboxUrl) ? 'noopener noreferrer' : undefined}
               className="btn btn-secondary btn-sm"
             >
-              <Compass size={15} /> Math Sandbox
+              <Compass size={15} /> {project.sandboxLabel || 'Math Sandbox'}
             </a>
           )}
           {project.visibility === 'public' && project.repoUrl ? (
