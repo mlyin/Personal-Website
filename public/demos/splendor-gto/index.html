@@ -1365,11 +1365,16 @@
       chapWrap.appendChild(b);
     });
 
-    // Boot
+    // Boot & Hash Routing
+    const applyHashTab = () => {
+      if (window.location.hash === '#video') showTab('video');
+      else if (window.location.hash === '#clips') showTab('clips');
+      else showTab('demo');
+    };
+    window.addEventListener('hashchange', applyHashTab);
     loadCatalog('./catalog.json').then(() => {
       initGame(createPresetGame('midgame_race'), 'Midgame 4p Race');
-      if (window.location.hash === '#video') $('tab-video').click();
-      if (window.location.hash === '#clips') $('tab-clips').click();
+      applyHashTab();
     });
   </script>
 </body>
