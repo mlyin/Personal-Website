@@ -745,7 +745,7 @@ export function evaluateHeuristic4p(st) {
       for (let c = 0; c < 5; c++) wSum += pl.gems[c] * gemColorMult[c];
       gemScore = baseEff * (wSum / gs);
     }
-    const gVal = (st.expansions.trading_posts && (pl.tpMask & (1 << 2))) ? 1.15 : 0.56;
+    const gVal = (st.expansions.trading_posts && (pl.tpMask & (1 << 2))) ? 1.15 : 0.46;
     s += gemScore + pl.gold * gVal + pl.doubleGolds * 1.35;
 
     // Modest readiness bonus for near-affordable cards (strictly bounded so buying ALWAYS beats holding!)
@@ -764,14 +764,14 @@ export function evaluateHeuristic4p(st) {
     }
     s += bestReady;
 
-    // Reserved cards: only valuable when realistically close to purchase
+    // Reserved cards: valuable when close to purchase (def <= 3), tempo drag when clogging a slot far out of reach (def >= 6)!
     for (const rc of pl.reserved) {
       const card = cardById(rc.cardId);
       const def = cardTokenDeficit(pl, card, st.expansions.trading_posts);
       if (def <= 3) {
         s += (card.points * 0.28 + 0.12) / (1 + 0.55 * def);
-      } else {
-        s += 0.02;
+      } else if (def >= 6) {
+        s -= 0.30;
       }
     }
     if (!st.expansions.cities) {
@@ -795,7 +795,7 @@ export function evaluateHeuristic4p(st) {
     scores[p] = s;
   }
 
-  const T = st.finalRound ? 3.5 : Math.max(4.2, Math.min(9.5, 9.5 - maxVp * 0.35));
+  const T = st.finalRound ? 3.2 : Math.max(3.8, Math.min(6.6, 6.6 - maxVp * 0.20));
   const maxS = Math.max(...scores);
   const exps = scores.map((x) => Math.exp((x - maxS) / T));
   const sum = exps.reduce((a, b) => a + b, 0) || 1;
