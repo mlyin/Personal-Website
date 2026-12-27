@@ -1,6 +1,6 @@
 import type { PortfolioProfile, PortfolioProject } from '../types';
 
-const UPDATED_AT = '2026-12-25T00:00:00.000Z';
+const UPDATED_AT = '2026-12-27T00:00:00.000Z';
 
 export const PORTFOLIO_PROFILE: PortfolioProfile = {
   name: 'Matthew Yin',
@@ -75,21 +75,21 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
   {
     id: 'guandan-solver',
     slug: 'guandan-solver',
-    title: 'Guan Dan AI Solver (DanZero-v3)',
+    title: 'Guan Dan AI Solver (DanZero-v4)',
     tagline:
-      'Full Pagat-rules Guan Dan engine, 128D PyTorch Self-Play League Residual MLP (166,407 params), Bayesian belief CRN IS-MCTS, and exact endgame solver — with playable browser demo and 3D explainer.',
+      'Full Pagat-rules Guan Dan engine, 128D PyTorch Counterfactual Self-Play Residual MLP (166,407 params, 105,500 hands), Bayesian belief CRN IS-MCTS, and exact PIMC α–β endgame solver — with playable browser demo and 3D explainer.',
     summary:
-      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v3 encodes hands, unseen deck counts, active level order, bomb-tier power, seat-order blocking, and pass-history beliefs into a 128D level-invariant vector with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach, Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
+      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v4 encodes hands, unseen deck counts, active level order, bomb-tier power, seat-order blocking, and pass-history beliefs into a 128D level-invariant vector with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach, Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
     architecture:
-      'Level-invariant 128D feature encoder feeding a 166,407-parameter 3-layer Residual MLP (128 → 256 × 3 → Q + 6Cls, SiLU + skip connections) trained across 35,500 self-play league hands (1,428,034 samples) via Double-Q TD(λ) DMC on Apple Silicon MPS GPU. Paired at inference time with <0.2 ms zero-dependency TypeScript forward passes (1.19 MB weights), action-history Bayesian belief CRN IS-MCTS rollouts, and a fast 1–2 ply dedicated endgame solver verified across 65 tests and 200 audited bot games (0 critical blunders over 17,268 decisions).',
+      'Level-invariant 128D feature encoder feeding a 166,407-parameter 3-layer Residual MLP (128 → 256 × 3 → Q + 6Cls, SiLU + skip connections) trained across 105,500 self-play league hands (4,072,414 state-action samples) via 4-way CRN Counterfactual Action-Contrast, Retrace/Watkins TD(λ), and Polyak EMA on Apple Silicon MPS GPU. Paired at inference time with zero-dependency TypeScript forward passes (1.19 MB weights), action-history Bayesian belief CRN IS-MCTS rollouts, 2v2 partner-momentum, and an exact PIMC α–β endgame solver achieving 76.00% live TS WR (+1.610 avg levels) across all 13 levels at 12.5 ms/turn — verified across 92/92 tests and a 500-game multi-level stress audit (43,426 decisions, 152 tribute returns, 0 critical blunders).',
     highlights: [
-      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v3 neural engine, live Auto ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
-      '400-game held-out 2v2 duplicate tournament benchmark (200 unseen deals × 2 seat-swapped games): 59.25% win rate (+0.59 avg levels, 32.25% 1–2 double wins) vs. Strong Heuristic and 98.75% win rate (+3.81 avg levels, 93.25% double wins) vs. Greedy.',
-      'Bayesian belief CRN search + exact endgame solver verified by 65/65 unit & tactical audit tests and 0 critical blunders across 200 simulated bot games (17,268 decisions), paired with a 1080p 3Blue1Brown-style 3D Three.js explainer.'
+      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v4 neural engine, exact PIMC α–β endgame solver, live Auto ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
+      'Held-out 2v2 duplicate benchmarks (raw neural policy): 69.17% WR (+1.245 avg levels, 40.83% 1–2 double wins) over 600g vs. Strong Heuristic, 57.50% WR (+0.485) over 400g vs. frozen DanZero-v3, and 99.00% WR (+3.850, 95.00% double wins) over 400g vs. Greedy — rising to 76.00% WR (+1.610, 43.0% double wins) at 12.5 ms/turn with the full live TS solver across all 13 levels.',
+      'Verified by 92/92 unit & adversarial tactical tests and 0 critical blunders / 0 exceptions across a 500-game multi-level stress audit (43,426 decisions, 152 tribute returns), paired with an updated 1:54 1080p 3Blue1Brown-style 3D Three.js explainer.'
     ],
     year: '2026',
     category: 'Applied AI & Voice',
-    stack: ['PyTorch', 'TypeScript', 'Residual MLP', 'Bayesian CRN IS-MCTS', 'React'],
+    stack: ['PyTorch', 'TypeScript', 'Residual MLP', 'PIMC α–β + Bayesian CRN', 'React'],
     featured: true,
     sortOrder: 2,
     visibility: 'public',
@@ -100,15 +100,15 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
     videoUrl: '/media/guandan-solver/GuanDan_AI_3Blue1Brown_Episode.mp4',
     videoPoster: '/media/guandan-solver/episode_poster.png',
     videoCaption:
-      'Inside a Guan Dan AI — 1080p 3Blue1Brown-style Three.js explainer covering the foundational level-invariant state-action encoder, Residual MLP architecture (now scaled to DanZero-v3: 128D, 166,407 params), Trick-1 bomb loss correction, and 2v2 duplicate tournaments (1:47).',
+      'Inside a Guan Dan AI — 1080p 3Blue1Brown-style Three.js explainer covering the 128D state-action vector, Level-Invariant Slot 14, the 166,407-parameter DanZero-v4 Residual MLP, 4-way CRN counterfactual self-play across 105,500 hands, 2v2 duplicate benchmarks, and neural + Bayesian + exact PIMC α–β endgame search (1:54).',
     videoChapters: [
       { time: 0.0, label: '0:00', title: 'Inside a Guan Dan AI' },
-      { time: 16.5, label: '0:16', title: '112D State-Action Vector' },
-      { time: 26.89, label: '0:27', title: 'Level-Invariant Slot 14' },
-      { time: 40.35, label: '0:40', title: '127,687-Param ResMLP' },
-      { time: 58.99, label: '0:59', title: 'Trick-1 Bomb Loss Fix' },
-      { time: 74.39, label: '1:14', title: '2v2 Duplicate Tournaments' },
-      { time: 93.65, label: '1:34', title: 'Intuition + CRN Search' }
+      { time: 16.5, label: '0:17', title: '128D State-Action Vector' },
+      { time: 27.57, label: '0:28', title: 'Level-Invariant Slot 14' },
+      { time: 41.03, label: '0:41', title: '166,407-Param ResMLP' },
+      { time: 59.48, label: '0:59', title: 'Counterfactual Self-Play' },
+      { time: 79.96, label: '1:20', title: '2v2 Duplicate Benchmarks' },
+      { time: 96.85, label: '1:37', title: 'Neural + Bayesian + Endgame' }
     ],
     updatedAt: UPDATED_AT
   },
