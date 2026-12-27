@@ -321,6 +321,7 @@
     </div>
     <nav class="tabs">
       <button id="tab-demo" class="btn active" type="button">Live GTO Solver</button>
+      <button id="tab-clips" class="btn" type="button">🎬 Slow GTO Clips (3)</button>
       <button id="tab-video" class="btn" type="button">▶ Base 4p Video (10:36)</button>
       <a class="btn" href="./explorer.html">Visual Math Sandbox</a>
       <a class="btn" href="/media/splendor-gto/Splendor_4P_Base_GTO_Solver_Guide.pdf" target="_blank" rel="noopener">📄 Base Game PDF</a>
@@ -347,7 +348,12 @@
         <button id="btn-new" class="btn" type="button">New Deal</button>
       </div>
       <div class="control-group">
-        <button id="btn-play-gto" class="btn primary" type="button">⚡ Play GTO Move</button>
+        <button id="btn-play-gto" class="btn primary" type="button">⚡ Step 1 GTO Move</button>
+        <select id="autoplay-speed" title="Auto-Play delay per move">
+          <option value="2500" selected>Slow (2.5s / move)</option>
+          <option value="1200">Medium (1.2s / move)</option>
+          <option value="550">Fast (0.55s / move)</option>
+        </select>
         <button id="btn-autoplay" class="btn" type="button">▶ Auto-Play 4p GTO</button>
       </div>
     </div>
@@ -432,7 +438,41 @@
     </main>
   </div>
 
-  <!-- TAB 2: 3BLUE1BROWN-STYLE MANIM EPISODE -->
+  <!-- TAB 2: 3 SLOW-MOTION HYBRID GTO CLIPS -->
+  <section id="view-clips" class="video-stage hidden">
+    <div style="margin-bottom:14px;">
+      <h2 style="font-size:19px;font-weight:800;margin-bottom:4px;">Slow-Motion 4-Player Hybrid GTO Gameplay Clips (Seed 206 · 420 SO-ISMCTS + 220 4p DCFR + Exact Maxⁿ)</h2>
+      <p style="color:var(--muted);font-size:13px;">Every single move holds ~3.2 seconds: first highlighting the exact chips/card and Top-5 4p DCFR frequencies, then executing the move and updating all 4 player boards and win equities live.</p>
+    </div>
+    <div style="display:grid;gap:22px;">
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--gold);">CLIP 1 OF 3 · OPENING SCRIPT (ROUNDS 1–4 · 53s)</span><span>Turn-1 Board-Hot Take 3 → Early Gold T2 Reserves → First Buys</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip1_HybridGTO_Opening_R1_to_R4.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--blue);">CLIP 2 OF 3 · MIDGAME ENGINE &amp; FIRST T3 RESERVE (ROUNDS 15–16 · 28s)</span><span>T2 Ramp + P1's First Surgical Tier-3 Reserve (T3-1 Black · 4 VP + Gold)</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip2_HybridGTO_Midgame_T3_Reserve.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <div class="card-panel">
+        <div class="section-kicker"><span style="color:var(--green);">CLIP 3 OF 3 · ENDGAME SPRINT &amp; EXACT MAXⁿ WIN (ROUNDS 22–25 · 50s)</span><span>Free Late T1s → P1's 4-VP T3 Bomb → P3's +3 VP Noble 15-VP Victory</span></div>
+        <div class="video-frame">
+          <video class="gto-clip-video" controls playsinline preload="metadata">
+            <source src="/media/splendor-gto/clips/Clip3_HybridGTO_Endgame_Noble_Win.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 3BLUE1BROWN-STYLE MANIM EPISODE -->
   <section id="view-video" class="video-stage hidden">
     <div class="video-frame">
       <video id="ep-video" controls playsinline preload="metadata" poster="/media/splendor-gto/base_episode_poster.png">
@@ -834,12 +874,19 @@
     });
     $('btn-autoplay').addEventListener('click', () => {
       if (autoTimer) { stopAuto(); return; }
+      const delayMs = Number($('autoplay-speed')?.value || 2500);
       $('btn-autoplay').textContent = '⏸ Pause Auto-Play';
       $('btn-autoplay').classList.add('danger');
       autoTimer = setInterval(() => {
         if (currentState().gameOver || !currentReport?.moves?.[0]) { stopAuto(); return; }
         commitAction(currentReport.moves[0].action, true);
-      }, 650);
+      }, delayMs);
+    });
+    $('autoplay-speed').addEventListener('change', () => {
+      if (autoTimer) {
+        stopAuto();
+        $('btn-autoplay').click();
+      }
     });
 
     // Replay scrubbing
@@ -860,22 +907,25 @@
       if (e.key === 'ArrowRight') seek(cursor + 1);
     });
 
-    // Tabs (Demo vs Video)
+    // Tabs (Demo vs Slow Clips vs Video)
     const epVideo = $('ep-video');
-    $('tab-demo').addEventListener('click', () => {
-      $('tab-demo').classList.add('active');
-      $('tab-video').classList.remove('active');
-      $('view-demo').classList.remove('hidden');
-      $('view-video').classList.add('hidden');
+    const pauseAllVideos = () => {
       epVideo.pause();
-    });
-    $('tab-video').addEventListener('click', () => {
-      $('tab-video').classList.add('active');
-      $('tab-demo').classList.remove('active');
-      $('view-video').classList.remove('hidden');
-      $('view-demo').classList.add('hidden');
-      stopAuto();
-    });
+      document.querySelectorAll('.gto-clip-video').forEach((v) => v.pause());
+    };
+    const showTab = (name) => {
+      ['demo', 'clips', 'video'].forEach((t) => {
+        $(`tab-${t}`).classList.toggle('active', t === name);
+        $(`view-${t}`).classList.toggle('hidden', t !== name);
+      });
+      if (name !== 'demo') stopAuto();
+      if (name === 'demo') pauseAllVideos();
+      if (name === 'clips') epVideo.pause();
+      if (name === 'video') document.querySelectorAll('.gto-clip-video').forEach((v) => v.pause());
+    };
+    $('tab-demo').addEventListener('click', () => showTab('demo'));
+    $('tab-clips').addEventListener('click', () => showTab('clips'));
+    $('tab-video').addEventListener('click', () => showTab('video'));
 
     const chapWrap = $('video-chapters');
     CHAPTERS.forEach((ch) => {
@@ -891,6 +941,7 @@
     loadCatalog('./catalog.json').then(() => {
       initGame(createPresetGame('midgame_race'), 'Midgame 4p Race');
       if (window.location.hash === '#video') $('tab-video').click();
+      if (window.location.hash === '#clips') $('tab-clips').click();
     });
   </script>
 </body>
