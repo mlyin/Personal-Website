@@ -687,15 +687,15 @@ export function evaluateHeuristic4p(st) {
     const cid = st.board[slot].cardId;
     if (cid === null) continue;
     const card = cardById(cid);
-    const tierW = card.tier === 1 ? 1.45 : card.tier === 2 ? 1.05 : 0.45;
+    const tierW = card.tier === 0 ? 1.45 : card.tier === 1 ? 1.05 : 0.45;
     // Extra weight on cards whose permanent bonus matches a Noble/City on this board
     const bAlign = card.bonus_color ? (0.85 + 0.25 * (bonusDemand[colorIdx(card.bonus_color)] - 1)) : 1.0;
     const totCost = card.cost[0] + card.cost[1] + card.cost[2] + card.cost[3] + card.cost[4];
-    const cheapMult = card.tier === 1 && totCost <= 4 ? 1.35 : 1.0;
+    const cheapMult = card.tier === 0 && totCost <= 4 ? 1.35 : 1.0;
     for (let c = 0; c < 5; c++) {
       if (card.cost[c] > 0) {
         rawCostDemand[c] += card.cost[c] * tierW * bAlign * cheapMult;
-        if (card.tier >= 2) bonusDemand[c] += card.cost[c] * 0.04;
+        if (card.tier >= 1) bonusDemand[c] += card.cost[c] * 0.04;
       }
     }
   }
@@ -983,6 +983,36 @@ export function solveGTOBrowser(rootState, { simulations = 480, cfrIters = 220 }
       const e = nodes[nIdx].edges[eIdx];
       e.visits += 1;
       for (let k = 0; k < 4; k++) e.tot[k] += vals[k];
+    }
+  }
+
+  // Phase 1c: Head-to-Head CRN Playoff over top-6 EV contenders!
+  // Eliminates low-sim Winner's Curse flukes (e.g. a 15-sim Reserve spiking above an 85-sim Buy)
+  // by re-testing every top-6 contender on identical shuffled decks until each has >= 45 sims.
+  const playoffIdx = nodes[0].edges
+    .map((e, idx) => ({ idx, ev: e.tot[p0] / Math.max(1, e.visits) }))
+    .sort((a, b) => b.ev - a.ev)
+    .slice(0, Math.min(6, nodes[0].edges.length))
+    .map((x) => x.idx);
+  const targetPlayoffSims = 45;
+  const maxExtra = Math.max(0, ...playoffIdx.map((idx) => Math.max(0, targetPlayoffSims - nodes[0].edges[idx].visits)));
+  if (maxExtra > 0) {
+    const playoffSeeds = [];
+    for (let s = 0; s < maxExtra; s++) {
+      const det = cloneState(rootState);
+      for (let d = 0; d < 6; d++) if (det.decks[d].length > 1) det.decks[d] = shuffle(det.decks[d], rng);
+      playoffSeeds.push({ det, seed: (rootState.turnNumber * 13337 + s * 2029 + 53) >>> 0 });
+    }
+    for (const ei of playoffIdx) {
+      const edge = nodes[0].edges[ei];
+      const need = Math.max(0, targetPlayoffSims - edge.visits);
+      for (let s = 0; s < need; s++) {
+        const st = cloneState(playoffSeeds[s].det);
+        applyAction(st, edge.action);
+        const vals = evalLeafRollout(st, makeRng(playoffSeeds[s].seed));
+        edge.visits += 1;
+        for (let k = 0; k < 4; k++) edge.tot[k] += vals[k];
+      }
     }
   }
 
