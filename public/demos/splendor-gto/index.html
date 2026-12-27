@@ -225,15 +225,15 @@
     @media (max-width: 1120px) { .players-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .p-card {
       background: var(--panel-2); border: 1.5px solid var(--border); border-radius: 10px;
-      padding: 7px 7px; height: 152px; display: flex; flex-direction: column; overflow: hidden;
+      padding: 7px 7px; height: 224px; display: flex; flex-direction: column; overflow: hidden;
     }
     .p-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(244, 208, 63, 0.25); }
-    .p-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; white-space: nowrap; }
+    .p-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; white-space: nowrap; }
     .p-name { font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 4px; }
     .p-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .p-vp { font-weight: 800; font-size: 12.5px; color: var(--gold); }
     .p-eq { font-size: 10.5px; color: var(--green); font-weight: 700; margin-left: 3px; }
-    .mini-row { display: flex; gap: 2.5px; margin-bottom: 4px; align-items: center; font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .mini-row { display: flex; gap: 2.5px; margin-bottom: 3.5px; align-items: center; font-size: 10px; color: var(--muted); white-space: nowrap; }
     .mini-lbl { width: 28px; flex-shrink: 0; font-size: 9.5px; }
     .sq {
       width: 16px; height: 16px; border-radius: 3px; font-size: 9.5px; font-weight: 800;
@@ -245,8 +245,57 @@
     .c-3 { background: #dc2626; color: #fff; }
     .c-4 { background: #334155; color: #fff; border: 1px solid #64748b; }
     .c-5 { background: #ca8a04; color: #fff; }
-    .res-strip { display: flex; gap: 4px; margin-top: auto; overflow-x: auto; align-items: center; }
-    .res-thumb { height: 46px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 4px; border: 1.5px solid var(--gold); cursor: pointer; }
+    .tray-lbl {
+      font-size: 9.2px; font-weight: 800; letter-spacing: 0.45px; text-transform: uppercase;
+      color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+      margin-top: 3px; margin-bottom: 2px;
+    }
+    .tray-lbl.bought { color: var(--green); }
+    .tray-lbl.reserved { color: var(--gold); }
+    .bought-strip, .res-strip {
+      display: flex; gap: 3px; overflow-x: auto; align-items: center; min-height: 48px;
+      padding: 2px 1px; scrollbar-width: thin;
+    }
+    .res-strip { min-height: 44px; }
+    .bought-thumb {
+      height: 44px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; flex-shrink: 0;
+      border-radius: 4px; border: 1.5px solid rgba(52, 211, 153, 0.72); background: #0a0f1a;
+      cursor: zoom-in; transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .bought-thumb:hover { transform: translateY(-2px); border-color: #a7f3d0; }
+    .bought-thumb.just-bought {
+      border-color: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, 0.95);
+    }
+    .noble-mini {
+      height: 44px; width: 44px; object-fit: cover; flex-shrink: 0;
+      border-radius: 5px; border: 1.5px solid var(--gold); box-shadow: 0 0 6px rgba(244, 208, 63, 0.45);
+      cursor: zoom-in;
+    }
+    .res-thumb {
+      height: 42px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; flex-shrink: 0;
+      border-radius: 4px; border: 1.5px solid var(--gold); cursor: pointer; background: #0a0f1a;
+      transition: transform 0.12s;
+    }
+    .res-thumb:hover { transform: translateY(-2px); }
+    .res-thumb.just-reserved {
+      box-shadow: 0 0 10px rgba(244, 208, 63, 0.95);
+    }
+    .tray-empty { font-size: 9.8px; color: rgba(148, 163, 184, 0.45); font-style: italic; }
+    #card-zoom-popover {
+      position: fixed; z-index: 90; pointer-events: none; display: none;
+      background: rgba(10, 15, 28, 0.97); border: 1.5px solid var(--gold);
+      border-radius: 10px; padding: 8px; box-shadow: 0 18px 46px rgba(0,0,0,0.78);
+      width: 174px; text-align: center;
+    }
+    #card-zoom-popover img {
+      width: 154px; height: auto; border-radius: 7px; display: block; margin: 0 auto 6px;
+    }
+    #card-zoom-popover .zoom-cap {
+      font-size: 11px; font-weight: 700; color: var(--text); line-height: 1.3;
+    }
+    #card-zoom-popover .zoom-sub {
+      font-size: 10px; color: var(--muted); margin-top: 2px;
+    }
 
     /* Right Solver / ML Coach Panel */
     .coach-box {
@@ -481,6 +530,12 @@
     </div>
     <div class="chapters" id="video-chapters"></div>
   </section>
+
+  <div id="card-zoom-popover">
+    <img id="zoom-img" src="" alt="" />
+    <div id="zoom-cap" class="zoom-cap"></div>
+    <div id="zoom-sub" class="zoom-sub"></div>
+  </div>
 
   <script type="module">
     import {
@@ -721,11 +776,27 @@
         grid.appendChild(row);
       }
 
-      // Players grid
+      // Players grid (shows BOTH Bought cards + Claimed Nobles AND Reserved cards clearly!)
       const pGrid = $('players-grid');
       pGrid.innerHTML = '';
+      const prevSt = cursor > 0 ? timeline[cursor - 1].state : null;
+      const zoomEl = $('card-zoom-popover');
+      const showZoom = (e, imgSrc, cap, sub) => {
+        $('zoom-img').src = imgSrc;
+        $('zoom-cap').textContent = cap;
+        $('zoom-sub').textContent = sub;
+        zoomEl.style.display = 'block';
+        const rect = e.currentTarget.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - 190, Math.max(12, rect.left + rect.width / 2 - 87));
+        const top = rect.top > 280 ? rect.top - 266 : rect.bottom + 10;
+        zoomEl.style.left = `${left}px`;
+        zoomEl.style.top = `${top}px`;
+      };
+      const hideZoom = () => { zoomEl.style.display = 'none'; };
+
       for (let i = 0; i < 4; i++) {
         const pl = st.players[i];
+        const prevPl = prevSt ? prevSt.players[i] : null;
         const vp = playerTotalPoints(pl, st.expansions);
         const eq = rep ? rep.rootEquity[i] * 100 : 25;
         const card = document.createElement('div');
@@ -739,20 +810,64 @@
           </div>
           <div class="mini-row"><span class="mini-lbl">Bon</span>${bonHtml}</div>
           <div class="mini-row"><span class="mini-lbl">Tok ${playerTotalTokens(pl)}</span>${tokHtml}</div>
-          <div style="font-size:11px;color:var(--muted);">Bought: ${pl.purchased.length} · Nobles: ${pl.nobles.length}${pl.claimedCity !== null ? ' · City ★' : ''}</div>
+          <div class="tray-lbl bought"><span>BOUGHT (${pl.purchased.length})</span><span>${pl.nobles.length ? `Nobles: ${pl.nobles.length}` : ''}${pl.claimedCity !== null ? ' · City ★' : ''}</span></div>
+          <div class="bought-strip"></div>
+          <div class="tray-lbl reserved"><span>RESERVED (${pl.reserved.length}/3)</span></div>
           <div class="res-strip"></div>
         `;
-        const strip = card.querySelector('.res-strip');
-        pl.reserved.forEach((rc, rIdx) => {
-          const im = document.createElement('img');
-          im.className = 'res-thumb';
-          im.src = `./cards/dev/${rc.cardId}.jpg`;
-          im.title = i === p && canAffordCard(st, p, cardById(rc.cardId)) ? 'Click to buy reserved card' : 'Reserved card';
-          if (i === p && !st.gameOver && canAffordCard(st, p, cardById(rc.cardId))) {
-            im.addEventListener('click', () => commitAction({ type: 'buy_reserved', idx: rIdx, cardId: rc.cardId }, false));
-          }
-          strip.appendChild(im);
-        });
+
+        // 1. Bought cards + Claimed Nobles strip (newest bought card highlighted with glowing emerald ring!)
+        const bStrip = card.querySelector('.bought-strip');
+        if (pl.nobles.length === 0 && pl.purchased.length === 0) {
+          bStrip.innerHTML = '<span class="tray-empty">No cards bought yet</span>';
+        } else {
+          pl.nobles.forEach((nid) => {
+            const nim = document.createElement('img');
+            nim.className = 'noble-mini';
+            nim.src = `./cards/nobles/${nid}.jpg`;
+            nim.alt = `Noble ${nid}`;
+            nim.addEventListener('mouseenter', (e) => showZoom(e, nim.src, `P${i + 1} Claimed Noble (+3 VP)`, 'Automatic +3 VP bonus'));
+            nim.addEventListener('mouseleave', hideZoom);
+            bStrip.appendChild(nim);
+          });
+          const prevBoughtCnt = prevPl ? prevPl.purchased.length : pl.purchased.length;
+          pl.purchased.forEach((cid, idx) => {
+            const cObj = cardById(cid);
+            const im = document.createElement('img');
+            im.className = 'bought-thumb' + (idx >= prevBoughtCnt ? ' just-bought' : '');
+            im.src = `./cards/dev/${cid}.jpg`;
+            im.alt = `Bought T${cObj.tier + 1} Card`;
+            const bCol = cObj.bonus_color ? (cObj.bonus_color[0].toUpperCase() + cObj.bonus_color.slice(1)) : 'Special';
+            const tag = idx >= prevBoughtCnt ? ' · JUST BOUGHT!' : '';
+            im.addEventListener('mouseenter', (e) => showZoom(e, im.src, `P${i + 1} Bought · T${cObj.tier + 1} (${cObj.points} VP)`, `Bonus: ${bCol}${tag}`));
+            im.addEventListener('mouseleave', hideZoom);
+            bStrip.appendChild(im);
+          });
+          // Keep newest purchased card visible on the right
+          requestAnimationFrame(() => { bStrip.scrollLeft = bStrip.scrollWidth; });
+        }
+
+        // 2. Reserved cards strip
+        const rStrip = card.querySelector('.res-strip');
+        if (pl.reserved.length === 0) {
+          rStrip.innerHTML = '<span class="tray-empty">None reserved</span>';
+        } else {
+          const prevResIds = new Set(prevPl ? prevPl.reserved.map((r) => r.cardId) : pl.reserved.map((r) => r.cardId));
+          pl.reserved.forEach((rc, rIdx) => {
+            const cObj = cardById(rc.cardId);
+            const im = document.createElement('img');
+            const isNewRes = !prevResIds.has(rc.cardId);
+            im.className = 'res-thumb' + (isNewRes ? ' just-reserved' : '');
+            im.src = `./cards/dev/${rc.cardId}.jpg`;
+            const canBuy = i === p && !st.gameOver && canAffordCard(st, p, cObj);
+            im.addEventListener('mouseenter', (e) => showZoom(e, im.src, `P${i + 1} Reserved · T${cObj.tier + 1} (${cObj.points} VP)`, canBuy ? 'Click to buy now!' : (isNewRes ? 'Just reserved (+1 Gold)' : 'Locked in hand')));
+            im.addEventListener('mouseleave', hideZoom);
+            if (canBuy) {
+              im.addEventListener('click', () => { hideZoom(); commitAction({ type: 'buy_reserved', idx: rIdx, cardId: rc.cardId }, false); });
+            }
+            rStrip.appendChild(im);
+          });
+        }
         pGrid.appendChild(card);
       }
 
