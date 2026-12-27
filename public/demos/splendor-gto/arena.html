@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Play vs 3 Hybrid GTO Bots — 4-Player Splendor Arena · Matthew Yin</title>
+  <style>
+    :root {
+      --bg: #070b13;
+      --panel: #0e1422;
+      --panel-2: #131b2e;
+      --border: rgba(148, 163, 184, 0.17);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --gold: #f4d03f;
+      --blue: #58c4dd;
+      --green: #34d399;
+      --red: #fb7185;
+      --violet: #c084fc;
+      --p0: #f4d03f;
+      --p1: #58c4dd;
+      --p2: #34d399;
+      --p3: #f472b6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% -10%, #142038 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      font-size: 13.5px;
+    }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(7, 11, 19, 0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .diamond {
+      width: 14px; height: 14px; background: var(--red);
+      transform: rotate(45deg); border: 1.5px solid #fff;
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.5); flex-shrink: 0;
+    }
+    .brand h1 { font-size: 15px; font-weight: 800; letter-spacing: -0.2px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      cursor: pointer; text-decoration: none; transition: all 0.14s; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--blue); background: rgba(88, 196, 221, 0.12); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.active, .btn.primary {
+      border-color: rgba(244, 208, 63, 0.7); background: rgba(244, 208, 63, 0.16); color: var(--gold);
+    }
+    .btn.arena-cta {
+      border-color: rgba(251, 113, 133, 0.7); background: rgba(251, 113, 133, 0.16); color: var(--red);
+    }
+    .btn.success {
+      border-color: rgba(52, 211, 153, 0.75); background: rgba(16, 185, 129, 0.22); color: #6ee7b7;
+    }
+    .engine-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+    }
+    .engine-pill.rust {
+      border-color: rgba(52, 211, 153, 0.65); background: rgba(16, 185, 129, 0.14); color: var(--green);
+    }
+    .engine-pill.js {
+      border-color: rgba(88, 196, 221, 0.55); background: rgba(88, 196, 221, 0.12); color: var(--blue);
+    }
+
+    /* Match Controls Bar */
+    .controls-bar {
+      max-width: 1400px; margin: 10px auto 0; padding: 0 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .control-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    select {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 9px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    }
+    .pill-toggle {
+      padding: 5px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted); cursor: pointer;
+    }
+    .pill-toggle.on { border-color: var(--gold); background: rgba(244, 208, 63, 0.16); color: var(--gold); }
+
+    /* Main Workspace */
+    .workspace {
+      max-width: 1400px; margin: 10px auto 28px; padding: 0 16px;
+      display: grid; grid-template-columns: minmax(580px, 1.24fr) minmax(320px, 0.86fr); gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+
+    .card-panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .section-kicker {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.85px;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    /* Turn Status Banner */
+    .turn-banner {
+      min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 13px; border-radius: 10px; margin-bottom: 10px;
+      background: var(--panel-2); border: 1.5px solid var(--border); font-size: 12.5px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .turn-banner.your-turn {
+      border-color: rgba(52, 211, 153, 0.85);
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.18), rgba(19, 27, 46, 0.95));
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.16);
+    }
+    .turn-banner.bot-turn {
+      border-color: rgba(244, 208, 63, 0.55);
+      background: linear-gradient(90deg, rgba(244, 208, 63, 0.12), rgba(19, 27, 46, 0.95));
+    }
+    .turn-banner.over {
+      border-color: var(--gold);
+      background: linear-gradient(90deg, rgba(244, 208, 63, 0.22), rgba(88, 196, 221, 0.14));
+    }
+
+    /* Micro-Phase Prompt Bar (Discard >10 gems, Choose Noble/City, Expansion triggers) */
+    .micro-bar {
+      display: none; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 9px 12px; border-radius: 9px; margin-bottom: 10px;
+      background: rgba(244, 208, 63, 0.13); border: 1.5px solid var(--gold);
+    }
+    .micro-bar.show { display: flex; }
+    .micro-bar strong { color: var(--gold); font-size: 12px; margin-right: 4px; }
+
+    /* Patrons (Nobles / Cities) */
+    .patrons-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; min-height: 66px; align-items: center; }
+    .patron-img {
+      height: 64px; width: auto; object-fit: contain; border-radius: 6px;
+      border: 1.5px solid rgba(244, 208, 63, 0.45); box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .tp-strip { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .tp-chip {
+      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+
+    /* Gem Bank */
+    .bank-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 10px; border-radius: 10px; background: var(--panel-2);
+      border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .chips-row { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+    .gem-chip {
+      position: relative; width: 46px; height: 46px; border-radius: 50%;
+      border: 2.5px solid rgba(255,255,255,0.22); overflow: hidden; cursor: pointer;
+      transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+      background: #0b101b; padding: 0;
+    }
+    .gem-chip:hover:not(:disabled) { transform: translateY(-2px) scale(1.04); border-color: var(--blue); }
+    .gem-chip.selected {
+      border-color: var(--green); box-shadow: 0 0 16px rgba(52, 211, 153, 0.85); transform: translateY(-2px);
+    }
+    .gem-chip.bot-flash {
+      border-color: var(--gold); box-shadow: 0 0 20px rgba(244, 208, 63, 0.95); transform: scale(1.08);
+    }
+    .gem-chip.disabled { opacity: 0.4; cursor: default; }
+    .gem-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .chip-cnt {
+      position: absolute; bottom: -2px; right: -2px; width: 20px; height: 20px; border-radius: 50%;
+      background: #070b13; color: #fff; border: 1.5px solid rgba(255,255,255,0.75);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    }
+    .chip-pick {
+      position: absolute; top: -3px; left: -3px; padding: 1px 5px; border-radius: 99px;
+      background: var(--green); color: #052e16; font-size: 10px; font-weight: 900;
+    }
+
+    /* Market Grid — Exact 5:7 portrait cards */
+    .tier-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+    .deck-slot {
+      position: relative; width: clamp(82px, 8.2vw, 102px); min-width: 78px; aspect-ratio: 5 / 7; flex-shrink: 0;
+      border-radius: 7px; overflow: hidden; border: 1.5px solid var(--border); background: #0a0f1a; cursor: pointer;
+    }
+    .deck-slot img { width: 100%; height: 100%; object-fit: contain; display: block; opacity: 0.92; }
+    .deck-slot:hover .card-hover-actions { opacity: 1; }
+    .slot-tag {
+      position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+      padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 800;
+      background: rgba(7, 11, 19, 0.85); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.38); pointer-events: none; z-index: 2;
+    }
+    .deck-cnt {
+      position: absolute; top: 5px; right: 5px; background: rgba(7,11,19,0.9); color: #fff;
+      border: 1px solid rgba(255,255,255,0.3); font-size: 10px; font-weight: 800;
+      padding: 1px 5px; border-radius: 99px;
+    }
+    .cards-flex { display: flex; gap: 8px; flex-wrap: nowrap; }
+    .tier-row.orient .deck-slot, .tier-row.orient .market-card { width: clamp(62px, 5.7vw, 75px); min-width: 60px; }
+    .market-card {
+      position: relative; width: clamp(82px, 8.2vw, 102px); min-width: 78px; aspect-ratio: 5 / 7; flex-shrink: 0;
+      border-radius: 7px; overflow: hidden; border: 2px solid rgba(255,255,255,0.16);
+      background: #0a0f1a; cursor: pointer; transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+    }
+    .market-card:hover { transform: translateY(-2px); border-color: var(--blue); }
+    .market-card.affordable { border-color: rgba(52, 211, 153, 0.85); box-shadow: 0 0 12px rgba(52, 211, 153, 0.28); }
+    .market-card.bot-flash { border-color: var(--gold); box-shadow: 0 0 22px rgba(244, 208, 63, 0.9); }
+    .market-card.hint-top { border-color: var(--violet); box-shadow: 0 0 18px rgba(192, 132, 252, 0.75); }
+    .market-card img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .card-hover-actions {
+      position: absolute; inset: 0; background: rgba(7, 11, 19, 0.82);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      opacity: 0; transition: opacity 0.13s; z-index: 3;
+    }
+    .market-card:hover .card-hover-actions { opacity: 1; }
+    .mini-act {
+      padding: 5px 11px; border-radius: 6px; font-size: 11px; font-weight: 800; border: none; cursor: pointer;
+    }
+    .mini-act.buy { background: var(--green); color: #052e16; }
+    .mini-act.res { background: var(--gold); color: #1f1600; }
+    .card-badge {
+      position: absolute; bottom: 4px; right: 4px; padding: 1px 5px; border-radius: 4px;
+      font-size: 9px; font-weight: 800; background: rgba(7, 11, 19, 0.92);
+      border: 1px solid var(--gold); color: var(--gold); z-index: 2;
+    }
+    .card-badge.buy { background: rgba(16, 185, 129, 0.94); color: #052e16; border-color: #a7f3d0; }
+    .sh-badge {
+      position: absolute; top: 24px; right: 4px; padding: 1px 5px; border-radius: 4px;
+      font-size: 9px; font-weight: 800; background: rgba(15, 23, 42, 0.92); color: #fff;
+      border: 1px solid rgba(255,255,255,0.4); z-index: 2;
+    }
+
+    /* 4-Player Trays (Fixed height, Bought + Reserved + Hover Zoom) */
+    .players-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
+    }
+    @media (max-width: 1120px) { .players-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .p-card {
+      background: var(--panel-2); border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 7px; height: 228px; display: flex; flex-direction: column; overflow: hidden;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .p-card.active { border-color: var(--gold); box-shadow: 0 0 14px rgba(244, 208, 63, 0.28); }
+    .p-card.you-seat { border-color: rgba(52, 211, 153, 0.55); }
+    .p-card.you-seat.active { border-color: var(--green); box-shadow: 0 0 18px rgba(52, 211, 153, 0.42); }
+    .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; white-space: nowrap; }
+    .p-name { font-weight: 800; font-size: 11.5px; display: flex; align-items: center; gap: 4px; }
+    .p-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .you-tag {
+      font-size: 8.5px; font-weight: 900; padding: 1px 4px; border-radius: 4px;
+      background: rgba(52, 211, 153, 0.22); color: var(--green); border: 1px solid var(--green);
+    }
+    .bot-tag {
+      font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 4px;
+      background: rgba(244, 208, 63, 0.12); color: var(--gold); border: 1px solid rgba(244, 208, 63, 0.4);
+    }
+    .p-vp { font-weight: 900; font-size: 13px; color: var(--gold); }
+    .mini-row { display: flex; gap: 2.5px; margin-bottom: 3.5px; align-items: center; font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .mini-lbl { width: 28px; flex-shrink: 0; font-size: 9.5px; }
+    .sq {
+      width: 16px; height: 16px; border-radius: 3px; font-size: 9.5px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .c-0 { background: #e2e8f0; color: #0f172a; }
+    .c-1 { background: #2563eb; color: #fff; }
+    .c-2 { background: #16a34a; color: #fff; }
+    .c-3 { background: #dc2626; color: #fff; }
+    .c-4 { background: #334155; color: #fff; border: 1px solid #64748b; }
+    .c-5 { background: #ca8a04; color: #fff; }
+    .tray-lbl {
+      font-size: 9px; font-weight: 800; letter-spacing: 0.45px; text-transform: uppercase;
+      display: flex; justify-content: space-between; margin-top: 3px; margin-bottom: 2px;
+    }
+    .tray-lbl.bought { color: var(--green); }
+    .tray-lbl.reserved { color: var(--gold); }
+    .bought-strip, .res-strip {
+      display: flex; gap: 3px; overflow-x: auto; align-items: center; min-height: 46px; padding: 2px 1px;
+    }
+    .res-strip { min-height: 44px; }
+    .bought-thumb {
+      height: 43px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; flex-shrink: 0;
+      border-radius: 4px; border: 1.5px solid rgba(52, 211, 153, 0.72); background: #0a0f1a; cursor: zoom-in;
+    }
+    .bought-thumb.just-bought { border-color: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, 0.95); }
+    .noble-mini {
+      height: 43px; width: 43px; object-fit: cover; flex-shrink: 0;
+      border-radius: 5px; border: 1.5px solid var(--gold); cursor: zoom-in;
+    }
+    .res-thumb {
+      height: 41px; width: auto; aspect-ratio: 5 / 7; object-fit: contain; flex-shrink: 0;
+      border-radius: 4px; border: 1.5px solid var(--gold); background: #0a0f1a; cursor: zoom-in;
+    }
+    .res-thumb.buyable { border-color: var(--green); box-shadow: 0 0 10px rgba(52, 211, 153, 0.9); cursor: pointer; }
+    .tray-empty { font-size: 9.5px; color: rgba(148, 163, 184, 0.48); font-style: italic; }
+
+    /* Right Panel: Scoreboard, Live Feed, Optional GTO Coach */
+    .scoreboard-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
+    }
+    .kpi-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 6px; text-align: center;
+    }
+    .kpi-val { font-size: 16px; font-weight: 900; color: var(--gold); }
+    .kpi-lbl { font-size: 9.5px; color: var(--muted); text-transform: uppercase; font-weight: 700; margin-top: 2px; }
+
+    .feed-box {
+      max-height: 295px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 9px; background: rgba(7, 11, 19, 0.45); padding: 6px; margin-bottom: 10px;
+    }
+    .feed-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+      padding: 5px 7px; border-radius: 6px; font-size: 11.8px; border-bottom: 1px solid rgba(148,163,184,0.08);
+    }
+    .feed-row:last-child { border-bottom: none; }
+    .feed-row.latest { background: rgba(244, 208, 63, 0.10); border: 1px solid rgba(244, 208, 63, 0.32); }
+    .feed-row.human-row { background: rgba(52, 211, 153, 0.08); }
+    .feed-seat { font-weight: 800; font-size: 11px; white-space: nowrap; }
+    .feed-rnd { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+
+    .coach-panel {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .eq-bar {
+      height: 11px; border-radius: 99px; overflow: hidden; display: flex; margin: 7px 0;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .moves-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+    .moves-table th { text-align: left; font-size: 9.5px; color: var(--muted); padding: 4px; border-bottom: 1px solid var(--border); text-transform: uppercase; }
+    .moves-table td { padding: 4.5px 4px; border-bottom: 1px solid rgba(148,163,184,0.08); }
+
+    /* Game Over Overlay Banner */
+    .gameover-card {
+      display: none; margin-bottom: 10px; padding: 14px; border-radius: 11px;
+      background: linear-gradient(135deg, rgba(244, 208, 63, 0.16), rgba(52, 211, 153, 0.10));
+      border: 2px solid var(--gold);
+    }
+    .gameover-card.show { display: block; }
+    .gameover-card h2 { font-size: 18px; font-weight: 900; margin-bottom: 4px; }
+    .standings-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 10px 0; }
+    .standings-table th { text-align: left; font-size: 10px; color: var(--muted); padding: 5px; border-bottom: 1px solid var(--border); }
+    .standings-table td { padding: 6px 5px; border-bottom: 1px solid rgba(148,163,184,0.12); }
+
+    /* Hover Zoom Popover */
+    #card-zoom-popover {
+      position: fixed; z-index: 90; pointer-events: none; display: none;
+      background: rgba(10, 15, 28, 0.97); border: 1.5px solid var(--gold);
+      border-radius: 10px; padding: 8px; box-shadow: 0 18px 46px rgba(0,0,0,0.78);
+      width: 174px; text-align: center;
+    }
+    #card-zoom-popover img { width: 154px; height: auto; border-radius: 7px; display: block; margin: 0 auto 6px; }
+    #card-zoom-popover .zoom-cap { font-size: 11px; font-weight: 700; color: var(--text); }
+    #card-zoom-popover .zoom-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="diamond"></span>
+      <div>
+        <h1>1 vs 3 Splendor GTO Arena <span style="font-size:11px;color:var(--red);font-weight:800;">· YOU vs 3 HYBRID GTO BOTS</span></h1>
+        <small>Test your skill live against 3 Hybrid SO-ISMCTS + 4p DCFR/RM+ &amp; Exact Maxⁿ Bots</small>
+      </div>
+    </div>
+    <nav class="tabs">
+      <span id="engine-badge" class="engine-pill">Connecting Engine…</span>
+      <a class="btn arena-cta active" href="./arena.html">⚔️ Play vs 3 GTO</a>
+      <a class="btn" href="./index.html">⚡ Live GTO Solver</a>
+      <a class="btn" href="./daily.html">🧩 Daily Puzzle</a>
+      <a class="btn" href="./index.html#clips">🎬 Slow Clips</a>
+      <a class="btn" href="/#project/splendor-gto-solver">← Portfolio</a>
+    </nav>
+  </header>
+
+  <div class="controls-bar">
+    <div class="control-group">
+      <select id="seat-select" title="Your seat at the 4-player table">
+        <option value="0" selected>You = P1 (First)</option>
+        <option value="1">You = P2</option>
+        <option value="2">You = P3</option>
+        <option value="3">You = P4 (Last)</option>
+        <option value="rand">Random Seat</option>
+      </select>
+      <select id="strength-select" title="Bot search strength">
+        <option value="strong" selected>Bots: Strong (1,200 sims + DCFR)</option>
+        <option value="brutal">Bots: Brutal (2,400 sims + DCFR)</option>
+        <option value="fast">Bots: Fast (500 sims)</option>
+      </select>
+      <select id="pace-select" title="Delay between bot turns">
+        <option value="750" selected>Bot Pace: Readable (0.75s)</option>
+        <option value="1500">Bot Pace: Slow (1.5s)</option>
+        <option value="120">Bot Pace: Instant</option>
+      </select>
+      <button id="exp-cities" class="pill-toggle" type="button">Cities</button>
+      <button id="exp-tp" class="pill-toggle" type="button">Trading Posts</button>
+      <button id="exp-orient" class="pill-toggle" type="button">The Orient</button>
+      <button id="exp-sh" class="pill-toggle" type="button">Strongholds</button>
+    </div>
+    <div class="control-group">
+      <button id="btn-undo" class="btn" type="button">↩ Undo Turn</button>
+      <button id="btn-new-match" class="btn primary" type="button">⚔️ New 1v3 Match</button>
+    </div>
+  </div>
+
+  <main class="workspace">
+    <!-- LEFT: LIVE 4-PLAYER TABLE -->
+    <section class="card-panel">
+      <div id="turn-banner" class="turn-banner">
+        <span id="turn-text"><strong>Starting Arena…</strong></span>
+        <span id="turn-hint" style="color:var(--muted);font-size:11.5px;"></span>
+      </div>
+
+      <div id="micro-bar" class="micro-bar"></div>
+
+      <div class="section-kicker">
+        <span id="patrons-title">NOBLE PATRONS (+3 VP)</span>
+        <span id="exp-badge" style="color:var(--blue);">Base 4p · Target 15 VP</span>
+      </div>
+      <div id="patrons-row" class="patrons-row"></div>
+      <div id="tp-strip" class="tp-strip hidden"></div>
+
+      <div class="bank-bar">
+        <div id="chips-row" class="chips-row"></div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btn-confirm-gems" class="btn success hidden" type="button">✓ Take Selected Gems</button>
+          <button id="btn-clear-gems" class="btn hidden" type="button">Clear</button>
+        </div>
+      </div>
+
+      <div id="market-grid"></div>
+      <div id="players-grid" class="players-grid"></div>
+    </section>
+
+    <!-- RIGHT: ARENA SCOREBOARD, MATCH FEED & OPTIONAL GTO COACH -->
+    <aside class="card-panel">
+      <div class="section-kicker">
+        <span>YOUR RECORD VS 3 HYBRID GTO BOTS</span>
+        <button id="btn-reset-stats" class="btn" style="padding:2px 7px;font-size:10px;" type="button">Reset</button>
+      </div>
+      <div class="scoreboard-grid">
+        <div class="kpi-box"><div id="stat-wins" class="kpi-val" style="color:var(--green);">0</div><div class="kpi-lbl">Wins</div></div>
+        <div class="kpi-box"><div id="stat-games" class="kpi-val" style="color:var(--text);">0</div><div class="kpi-lbl">Matches</div></div>
+        <div class="kpi-box"><div id="stat-wr" class="kpi-val">0%</div><div class="kpi-lbl">Win Rate</div></div>
+        <div class="kpi-box"><div id="stat-vp" class="kpi-val" style="color:var(--blue);">—</div><div class="kpi-lbl">Avg VP</div></div>
+      </div>
+
+      <div id="gameover-card" class="gameover-card">
+        <h2 id="go-title">Match Over</h2>
+        <div id="go-sub" style="font-size:12px;color:var(--muted);"></div>
+        <table class="standings-table">
+          <thead><tr><th>Rank</th><th>Player</th><th>VP</th><th>Cards</th><th>Nobles</th></tr></thead>
+          <tbody id="go-tbody"></tbody>
+        </table>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-rematch" class="btn primary" type="button">⚔️ Rematch (Rotate Seat)</button>
+          <button id="btn-rematch-same" class="btn" type="button">Play Same Seat</button>
+        </div>
+      </div>
+
+      <div class="section-kicker">
+        <span>LIVE PLAY-BY-PLAY FEED</span>
+        <span id="round-pill" style="color:var(--gold);">Round 1</span>
+      </div>
+      <div id="feed-box" class="feed-box">
+        <div style="color:var(--muted);font-size:11.5px;padding:6px;">Match starting…</div>
+      </div>
+
+      <div class="coach-panel">
+        <div class="section-kicker" style="margin-bottom:6px;">
+          <span>SPOILER-FREE ARENA COACH</span>
+          <div style="display:flex;gap:5px;">
+            <button id="btn-toggle-hint" class="btn" style="padding:3px 8px;font-size:11px;" type="button">👁 Peek GTO Hint</button>
+            <button id="btn-grade-last" class="btn" style="padding:3px 8px;font-size:11px;" type="button">📊 Last Move ΔEV</button>
+          </div>
+        </div>
+        <div id="coach-body" style="font-size:11.8px;color:var(--muted);line-height:1.45;">
+          Hidden during fair 1-vs-3 play. Click <strong>👁 Peek GTO Hint</strong> on your turn if you want to see what the Hybrid GTO solver recommends here, or <strong>📊 Last Move ΔEV</strong> to grade your previous move!
+        </div>
+        <div id="hint-content" class="hidden">
+          <div id="hint-headline" style="font-weight:800;color:var(--gold);font-size:13px;margin:6px 0 4px;"></div>
+          <div id="hint-eq-bar" class="eq-bar"></div>
+          <div id="hint-eq-txt" style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--muted);"></div>
+          <table class="moves-table">
+            <thead><tr><th>Top GTO Moves</th><th>GTO %</th><th>Win EV</th><th>ΔEV</th></tr></thead>
+            <tbody id="hint-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="rust-engine-box" class="coach-panel hidden" style="margin-top:10px;">
+        <div class="section-kicker" style="margin-bottom:4px;">
+          <span style="color:var(--green);">🦀 NATIVE RUST + MPS RESNET ENGINE</span>
+          <span id="rust-model-name" style="color:var(--gold);">—</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+          <select id="rust-model-select" style="flex:1;">
+            <option value="resnet_v2">MPS ResNet v2 (128×2) + Hybrid GTO — Strongest (57.3% vs Heur)</option>
+            <option value="hybrid">Upgraded Heuristic Hybrid GTO (No NN — Fastest)</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="card-zoom-popover">
+    <img id="zoom-img" src="" alt="" />
+    <div id="zoom-cap" class="zoom-cap"></div>
+    <div id="zoom-sub" class="zoom-sub"></div>
+  </div>
+
+  <script type="module">
+    import {
+      COLORS, COLOR_LABELS, SEAT_COLORS,
+      loadCatalog, createNewGame, cloneState, applyAction, legalActions,
+      solveGTOBrowser, canAffordCard, playerTotalPoints, playerTotalTokens,
+      describeAction, slotLabel, cardById, actionKey
+    } from './solver-engine.js';
+
+    const RUST_BASE = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+      ? window.location.origin
+      : 'http://127.0.0.1:8787';
+
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = 'splendor_gto_arena_stats_v1';
+
+    let backendMode = 'js'; // 'rust' | 'js'
+    let rustSessionId = null;
+    let rustModelName = null;
+
+    let humanSeat = 0;
+    let expansions = { cities: false, trading_posts: false, orient: false, strongholds: false };
+    let viewState = null;       // Normalized state object for rendering
+    let prevViewState = null;   // Previous normalized state for JUST BOUGHT highlight
+    let rawJsState = null;      // Active JS engine state when backendMode === 'js'
+    let jsUndoStack = [];       // Snapshots at start of each human turn (JS mode)
+    let rustUndoSteps = [];     // Timeline indices at start of each human turn (Rust mode)
+    let legalList = [];         // Current legal actions (Rust wire format or JS format)
+
+    let selectedGems = [];
+    let botRunning = false;
+    let matchOverRecorded = false;
+    let feedEntries = [];
+    let flashSlot = -1;
+    let flashGems = new Set();
+    let hintReport = null;
+    let hintVisible = false;
+    let lastHumanPreSolve = null; // For grading human's last move on demand
+    let lastHumanMoveLabel = null;
+    let lastHumanMoveKey = null;
+
+    // ---- Persistent Record ----
+    function loadStats() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { wins: 0, games: 0, vpSum: 0 };
+      } catch { return { wins: 0, games: 0, vpSum: 0 }; }
+    }
+    function saveStats(s) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+      renderStats();
+    }
+    function renderStats() {
+      const s = loadStats();
+      $('stat-wins').textContent = String(s.wins);
+      $('stat-games').textContent = String(s.games);
+      $('stat-wr').textContent = s.games ? `${((s.wins / s.games) * 100).toFixed(0)}%` : '0%';
+      $('stat-vp').textContent = s.games ? (s.vpSum / s.games).toFixed(1) : '—';
+    }
+
+    // ---- Probe Local Native Rust + MPS ResNet Server ----
+    async function probeRustServer() {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 900);
+      try {
+        const res = await fetch(`${RUST_BASE}/api/health`, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('bad status');
+        const info = await res.json();
+        if (info.status === 'ok') {
+          backendMode = 'rust';
+          rustModelName = info.neural_model || null;
+          $('engine-badge').className = 'engine-pill rust';
+          $('engine-badge').textContent = rustModelName
+            ? `🦀 Rust + ${rustModelName}`
+            : '🦀 Native Rust Hybrid GTO';
+          $('rust-engine-box').classList.remove('hidden');
+          $('rust-model-name').textContent = rustModelName || 'Heuristic Only';
+          $('rust-model-select').value = rustModelName ? 'resnet_v2' : 'hybrid';
+          return true;
+        }
+      } catch {
+        clearTimeout(timer);
+      }
+      backendMode = 'js';
+      $('engine-badge').className = 'engine-pill js';
+      $('engine-badge').textContent = '🌐 Browser Hybrid GTO (SO-ISMCTS + DCFR)';
+      return false;
+    }
+
+    // ---- Normalize Rust or JS GameState into one clean render view ----
+    function normRustPayload(payload) {
+      const st = payload.state;
+      return {
+        expansions: st.expansions,
+        bankGems: st.bank_gems,
+        bankGold: st.bank_gold,
+        deckCounts: st.deck_counts,
+        nobles: (st.nobles || []).map((n) => n.id),
+        cities: (st.cities || []).map((c) => c.id),
+        board: (st.board || []).map((b) => ({
+          slot: b.slot,
+          cardId: b.card ? b.card.id : null,
+          shOwner: b.stronghold_owner,
+          shCount: b.stronghold_count || 0,
+        })),
+        players: (st.players || []).map((pl) => ({
+          gems: pl.gems,
+          gold: pl.gold,
+          bonuses: pl.bonuses,
+          points: pl.points,
+          cardCount: pl.card_count,
+          purchased: pl.purchased || [],
+          reserved: (pl.reserved || []).map((r) => ({ cardId: r.card.id, isPublic: !!r.is_public })),
+          nobles: (pl.nobles || []).map((n) => n.id),
+          claimedCity: pl.claimed_city ? pl.claimed_city.id : null,
+          tpMask: pl.trading_posts_mask || 0,
+          doubleGolds: pl.double_gold_cards || 0,
+          strongholdsSupply: pl.strongholds_in_supply ?? 3,
+        })),
+        currentPlayer: st.current_player,
+        round: st.round,
+        finalRound: !!st.final_round,
+        phase: st.phase,
+        gameOver: st.phase === 'game_over' || !!st.is_terminal,
+        timelineIndex: payload.timeline_index ?? 0,
+      };
+    }
+
+    function normJsState(st) {
+      return {
+        expansions: st.expansions,
+        bankGems: st.bankGems.slice(),
+        bankGold: st.bankGold,
+        deckCounts: st.decks.map((d) => d.length),
+        nobles: st.nobles.slice(),
+        cities: st.cities.slice(),
+        board: st.board.map((b, idx) => ({
+          slot: idx,
+          cardId: b.cardId,
+          shOwner: b.shOwner,
+          shCount: b.shCount || 0,
+        })),
+        players: st.players.map((pl) => ({
+          gems: pl.gems.slice(),
+          gold: pl.gold,
+          bonuses: pl.bonuses.slice(),
+          points: playerTotalPoints(pl, st.expansions),
+          cardCount: pl.purchased.length,
+          purchased: pl.purchased.slice(),
+          reserved: pl.reserved.map((r) => ({ cardId: r.cardId, isPublic: r.isPublic !== false })),
+          nobles: pl.nobles.slice(),
+          claimedCity: pl.claimedCity,
+          tpMask: pl.tpMask || 0,
+          doubleGolds: pl.doubleGolds || 0,
+          strongholdsSupply: pl.strongholdsSupply ?? 3,
+        })),
+        currentPlayer: st.currentPlayer,
+        round: st.round,
+        finalRound: !!st.finalRound,
+        phase: st.gameOver ? 'game_over' : 'main_action',
+        gameOver: !!st.gameOver,
+        timelineIndex: jsUndoStack.length,
+      };
+    }
+
+    function botBudget() {
+      const v = $('strength-select').value;
+      if (v === 'brutal') return { rustSims: 2400, rustCfr: 400, jsSims: 1250, jsCfr: 280 };
+      if (v === 'fast') return { rustSims: 500, rustCfr: 180, jsSims: 480, jsCfr: 160 };
+      return { rustSims: 1200, rustCfr: 300, jsSims: 900, jsCfr: 240 };
+    }
+
+    // ---- Start New 1-vs-3 Match ----
+    async function startNewMatch(seatOverride = null) {
+      botRunning = false;
+      matchOverRecorded = false;
+      selectedGems = [];
+      feedEntries = [];
+      flashSlot = -1;
+      flashGems = new Set();
+      hintReport = null;
+      hintVisible = false;
+      lastHumanPreSolve = null;
+      lastHumanMoveLabel = null;
+      jsUndoStack = [];
+      rustUndoSteps = [];
+      $('gameover-card').classList.remove('show');
+      $('hint-content').classList.add('hidden');
+      $('coach-body').classList.remove('hidden');
+
+      const selVal = seatOverride !== null ? String(seatOverride) : $('seat-select').value;
+      humanSeat = selVal === 'rand' ? Math.floor(Math.random() * 4) : Number(selVal);
+      if (seatOverride !== null) $('seat-select').value = String(humanSeat);
+
+      const seed = Math.floor(Math.random() * 900000) + 10000;
+      if (backendMode === 'rust') {
+        const res = await fetch(`${RUST_BASE}/api/game/new`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seed, expansions }),
+        });
+        const data = await res.json();
+        rustSessionId = data.session_id;
+        prevViewState = null;
+        viewState = normRustPayload(data);
+        legalList = data.legal_actions || [];
+        if (viewState.currentPlayer === humanSeat) rustUndoSteps.push(viewState.timelineIndex);
+      } else {
+        rawJsState = createNewGame({ ...expansions }, seed);
+        prevViewState = null;
+        viewState = normJsState(rawJsState);
+        legalList = legalActions(rawJsState);
+        if (viewState.currentPlayer === humanSeat) jsUndoStack.push(cloneState(rawJsState));
+      }
+
+      addFeed(-1, 1, `New 1v3 Match started — You are Player ${humanSeat + 1} vs 3 Hybrid GTO Bots!`, false);
+      render();
+      if (!viewState.gameOver && viewState.currentPlayer !== humanSeat) {
+        driveBots();
+      }
+    }
+
+    function addFeed(seat, round, text, isHuman) {
+      feedEntries.push({ seat, round, text, isHuman });
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const box = $('feed-box');
+      box.innerHTML = '';
+      feedEntries.slice(-28).forEach((e, idx, arr) => {
+        const div = document.createElement('div');
+        div.className = 'feed-row' + (idx === arr.length - 1 ? ' latest' : '') + (e.isHuman ? ' human-row' : '');
+        const col = e.seat >= 0 ? SEAT_COLORS[e.seat] : '#94a3b8';
+        const tag = e.seat < 0 ? 'ARENA' : (e.seat === humanSeat ? `YOU (P${e.seat + 1})` : `BOT P${e.seat + 1}`);
+        div.innerHTML = `
+          <div><span class="feed-seat" style="color:${col};">${tag}</span> <span style="color:var(--text);margin-left:5px;">${e.text}</span></div>
+          <span class="feed-rnd">R${e.round}</span>
+        `;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // ---- Human Action Execution ----
+    async function playHumanAction(action, niceLabel) {
+      if (botRunning || viewState.gameOver || viewState.currentPlayer !== humanSeat) return;
+
+      // Capture undo point + pre-move solve snapshot for optional move grading
+      const preRound = viewState.round;
+      lastHumanMoveLabel = niceLabel;
+      lastHumanPreSolve = {
+        mode: backendMode,
+        rustStep: viewState.timelineIndex,
+        jsState: rawJsState ? cloneState(rawJsState) : null,
+        action,
+      };
+
+      hintVisible = false;
+      hintReport = null;
+      $('hint-content').classList.add('hidden');
+      $('coach-body').classList.remove('hidden');
+
+      selectedGems = [];
+      flashSlot = -1;
+      flashGems = new Set();
+
+      if (backendMode === 'rust') {
+        const res = await fetch(`${RUST_BASE}/api/game/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: rustSessionId, action }),
+        });
+        const data = await res.json();
+        if (data.error) { alert(data.error); return; }
+        prevViewState = viewState;
+        viewState = normRustPayload(data);
+        legalList = data.legal_actions || [];
+      } else {
+        prevViewState = viewState;
+        applyAction(rawJsState, action);
+        viewState = normJsState(rawJsState);
+        legalList = legalActions(rawJsState);
+      }
+
+      addFeed(humanSeat, preRound, niceLabel, true);
+      render();
+
+      if (viewState.gameOver) {
+        handleGameOver();
+        return;
+      }
+
+      // If still human's turn (micro-phase like DiscardGem or ChooseNoble), wait for human click!
+      if (viewState.currentPlayer !== humanSeat) {
+        driveBots();
+      }
+    }
+
+    // ---- Automated 3-Bot Loop ----
+    async function driveBots() {
+      if (botRunning) return;
+      botRunning = true;
+      render();
+
+      const paceMs = Number($('pace-select').value || 750);
+      const budget = botBudget();
+
+      while (botRunning && viewState && !viewState.gameOver && viewState.currentPlayer !== humanSeat) {
+        const actor = viewState.currentPlayer;
+        const preRound = viewState.round;
+        const prePhase = viewState.phase;
+        renderTurnBanner(true, actor);
+
+        // Let browser paint "THINKING..." state
+        await new Promise((r) => setTimeout(r, Math.max(40, paceMs * 0.45)));
+        if (!botRunning) break;
+
+        let playedDesc = '';
+        let playedAct = null;
+
+        if (backendMode === 'rust') {
+          const res = await fetch(`${RUST_BASE}/api/game/step_gto`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              session_id: rustSessionId,
+              simulations: budget.rustSims,
+              cfr_iterations: budget.rustCfr,
+              sample_mixed: false,
+            }),
+          });
+          const data = await res.json();
+          if (data.error) { console.error(data.error); break; }
+          playedAct = data.played_action;
+          playedDesc = formatRichAction(playedAct, viewState);
+          setActionFlash(playedAct);
+          prevViewState = viewState;
+          viewState = normRustPayload(data);
+          legalList = data.legal_actions || [];
+        } else {
+          const rep = solveGTOBrowser(rawJsState, { sims: budget.jsSims, cfrIters: budget.jsCfr });
+          playedAct = rep.moves[0]?.action || legalActions(rawJsState)[0];
+          playedDesc = describeAction(playedAct, rawJsState);
+          setActionFlash(playedAct);
+          prevViewState = viewState;
+          applyAction(rawJsState, playedAct);
+          viewState = normJsState(rawJsState);
+          legalList = legalActions(rawJsState);
+        }
+
+        if (prePhase === 'main_action' || prePhase === 'stronghold_conquest' || prePhase === 'choose_noble' || prePhase === 'choose_city') {
+          addFeed(actor, preRound, playedDesc, false);
+        }
+        render();
+
+        if (viewState.gameOver) break;
+        if (paceMs > 150) {
+          await new Promise((r) => setTimeout(r, paceMs * 0.55));
+        }
+      }
+
+      botRunning = false;
+      flashSlot = -1;
+      flashGems = new Set();
+
+      if (viewState && viewState.gameOver) {
+        handleGameOver();
+      } else if (viewState && viewState.currentPlayer === humanSeat) {
+        // Save clean undo checkpoint at the start of human's turn
+        if (backendMode === 'rust') {
+          rustUndoSteps.push(viewState.timelineIndex);
+        } else {
+          jsUndoStack.push(cloneState(rawJsState));
+        }
+      }
+      render();
+    }
+
+    function setActionFlash(act) {
+      flashSlot = -1;
+      flashGems = new Set();
+      if (!act) return;
+      if (act.type === 'take_distinct') {
+        for (let c = 0; c < 5; c++) if (act.mask & (1 << c)) flashGems.add(c);
+      } else if (act.type === 'take_two') {
+        flashGems.add(act.color);
+      } else if (act.type === 'buy_visible' || act.type === 'reserve_visible') {
+        flashSlot = act.slot;
+        if (act.type === 'reserve_visible') flashGems.add(5);
+      } else if (act.type === 'reserve_deck') {
+        flashGems.add(5);
+      }
+    }
+
+    function formatRichAction(act, stBefore) {
+      if (!act) return 'Move';
+      if (act.type === 'buy_visible' || act.type === 'reserve_visible') {
+        const b = stBefore.board[act.slot];
+        if (b && b.cardId !== null) {
+          const c = cardById(b.cardId);
+          const col = c.bonus_color ? (c.bonus_color[0].toUpperCase() + c.bonus_color.slice(1)) : 'Orient';
+          const verb = act.type === 'buy_visible' ? 'Buy' : 'Reserve';
+          const extra = act.type === 'reserve_visible' && stBefore.bankGold > 0 ? ' + Gold' : '';
+          return `${verb} ${slotLabel(act.slot)} (${col} · ${c.points} VP)${extra}`;
+        }
+      }
+      if (act.type === 'buy_reserved') {
+        const pl = stBefore.players[stBefore.currentPlayer];
+        const rc = pl.reserved[act.idx];
+        if (rc) {
+          const c = cardById(rc.cardId);
+          return `Buy Reserved T${c.tier + 1} (${c.points} VP)`;
+        }
+      }
+      return act.label || act.type;
+    }
+
+    // ---- Standings & Game Over ----
+    function computeRankings(st) {
+      const arr = st.players.map((pl, seat) => ({
+        seat,
+        vp: pl.points,
+        cards: pl.cardCount,
+        nobles: pl.nobles.length,
+        hasCity: pl.claimedCity !== null,
+      }));
+      arr.sort((a, b) => {
+        if (st.expansions.cities && a.hasCity !== b.hasCity) return b.hasCity - a.hasCity;
+        if (b.vp !== a.vp) return b.vp - a.vp;
+        return a.cards - b.cards; // Fewer purchased cards wins tie-breaker!
+      });
+      return arr;
+    }
+
+    function handleGameOver() {
+      const ranks = computeRankings(viewState);
+      const top = ranks[0];
+      const winners = ranks.filter((r) => r.vp === top.vp && r.cards === top.cards && r.hasCity === top.hasCity);
+      const humanWon = winners.some((w) => w.seat === humanSeat);
+      const humanRank = ranks.findIndex((r) => r.seat === humanSeat) + 1;
+      const humanVp = viewState.players[humanSeat].points;
+
+      if (!matchOverRecorded) {
+        matchOverRecorded = true;
+        const s = loadStats();
+        s.games += 1;
+        if (humanWon) s.wins += 1;
+        s.vpSum += humanVp;
+        saveStats(s);
+      }
+
+      $('go-title').textContent = humanWon
+        ? `🏆 YOU BEAT ALL 3 HYBRID GTO BOTS! (${humanVp} VP)`
+        : `💀 BOT P${top.seat + 1} WINS (${top.vp} VP) — YOU FINISHED #${humanRank}`;
+      $('go-title').style.color = humanWon ? 'var(--green)' : 'var(--gold)';
+      $('go-sub').textContent = `Finished in Round ${viewState.round} · Engine: ${$('engine-badge').textContent}`;
+
+      const tbody = $('go-tbody');
+      tbody.innerHTML = '';
+      ranks.forEach((r, idx) => {
+        const tr = document.createElement('tr');
+        const isYou = r.seat === humanSeat;
+        tr.style.background = isYou ? 'rgba(52, 211, 153, 0.14)' : 'transparent';
+        tr.innerHTML = `
+          <td style="font-weight:800;color:${idx === 0 ? 'var(--gold)' : 'var(--muted)'};">#${idx + 1}</td>
+          <td style="font-weight:800;color:${SEAT_COLORS[r.seat]};">${isYou ? `YOU (P${r.seat + 1})` : `Bot P${r.seat + 1}`}</td>
+          <td style="font-weight:900;color:var(--gold);">${r.vp} VP</td>
+          <td>${r.cards}</td>
+          <td>${r.nobles}${r.hasCity ? ' + City' : ''}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      $('gameover-card').classList.add('show');
+    }
+
+    // ---- On-Demand GTO Hint & Last-Move Grading ----
+    async function peekGtoHint() {
+      if (!viewState || viewState.gameOver || viewState.currentPlayer !== humanSeat) return;
+      hintVisible = true;
+      $('coach-body').textContent = 'Solving your current position…';
+      $('coach-body').classList.remove('hidden');
+      $('hint-content').classList.add('hidden');
+
+      let moves = [];
+      let eq4 = [25, 25, 25, 25];
+      if (backendMode === 'rust') {
+        const res = await fetch(`${RUST_BASE}/api/solve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: rustSessionId, simulations: 1200, cfr_iterations: 300 }),
+        });
+        const rep = await res.json();
+        eq4 = rep.root_equity.map((x) => x * 100);
+        moves = (rep.moves || []).slice(0, 5).map((m) => ({
+          label: formatRichAction(m.action, viewState),
+          freq: m.gto_frequency * 100,
+          ev: m.ev_win_prob * 100,
+          delta: m.delta_ev * 100,
+          action: m.action,
+        }));
+      } else {
+        const rep = solveGTOBrowser(rawJsState, { sims: 850, cfrIters: 240 });
+        eq4 = rep.rootEquity.map((x) => x * 100);
+        moves = rep.moves.slice(0, 5).map((m) => ({
+          label: m.label,
+          freq: m.gtoFreq * 100,
+          ev: m.ev * 100,
+          delta: m.deltaEv * 100,
+          action: m.action,
+        }));
+      }
+      hintReport = { moves, eq4 };
+      renderHintPanel();
+      render();
+    }
+
+    function renderHintPanel() {
+      if (!hintVisible || !hintReport) return;
+      $('coach-body').classList.add('hidden');
+      $('hint-content').classList.remove('hidden');
+      const top = hintReport.moves[0];
+      $('hint-headline').textContent = top ? `Top GTO Line: ${top.label} (${top.freq.toFixed(0)}%)` : 'No moves';
+      const eqBar = $('hint-eq-bar');
+      eqBar.innerHTML = hintReport.eq4.map((v, i) => `<div style="width:${v.toFixed(1)}%;background:${SEAT_COLORS[i]};"></div>`).join('');
+      $('hint-eq-txt').textContent = hintReport.eq4.map((v, i) => `${i === humanSeat ? 'YOU' : `P${i + 1}`}: ${v.toFixed(1)}%`).join('  ·  ');
+      const tb = $('hint-tbody');
+      tb.innerHTML = '';
+      hintReport.moves.forEach((m) => {
+        const tr = document.createElement('tr');
+        const dCol = Math.abs(m.delta) < 0.05 ? 'var(--green)' : m.delta > -1.5 ? 'var(--gold)' : 'var(--red)';
+        tr.innerHTML = `
+          <td style="font-weight:600;">${m.label}</td>
+          <td style="color:var(--gold);font-weight:700;">${m.freq.toFixed(0)}%</td>
+          <td style="color:var(--green);font-weight:700;">${m.ev.toFixed(1)}%</td>
+          <td style="color:${dCol};">${Math.abs(m.delta) < 0.05 ? '0.0%' : `${m.delta.toFixed(1)}%`}</td>
+        `;
+        tb.appendChild(tr);
+      });
+    }
+
+    async function gradeLastHumanMove() {
+      if (!lastHumanPreSolve) {
+        $('coach-body').classList.remove('hidden');
+        $('coach-body').innerHTML = 'Play at least 1 move first, then click <strong>📊 Last Move ΔEV</strong> to see how accurate it was!';
+        return;
+      }
+      $('hint-content').classList.add('hidden');
+      $('coach-body').classList.remove('hidden');
+      $('coach-body').textContent = 'Grading your last move with Hybrid GTO…';
+
+      if (lastHumanPreSolve.mode === 'js' && lastHumanPreSolve.jsState) {
+        const rep = solveGTOBrowser(lastHumanPreSolve.jsState, { sims: 750, cfrIters: 220 });
+        const key = actionKey(lastHumanPreSolve.action);
+        const found = rep.moves.find((m) => m.key === key);
+        const loss = found ? Math.abs(found.deltaEv) * 100 : 4.0;
+        const verdict = loss <= 0.5 ? ['BEST 🟩', 'var(--green)'] : loss <= 1.5 ? ['GOOD 🟦', 'var(--blue)'] : loss <= 3.5 ? ['INACCURACY 🟨', 'var(--gold)'] : ['BLUNDER 🟥', 'var(--red)'];
+        $('coach-body').innerHTML = `
+          <div style="font-weight:900;color:${verdict[1]};margin-bottom:4px;">${verdict[0]} (${loss < 0.05 ? '0.0%' : `-${loss.toFixed(1)}%`} ΔEV)</div>
+          <div>You played: <strong>${lastHumanMoveLabel}</strong></div>
+          <div style="margin-top:3px;">Solver #1: <strong style="color:var(--gold);">${rep.moves[0].label}</strong> (${(rep.moves[0].ev * 100).toFixed(1)}% Win EV)</div>
+        `;
+      } else if (backendMode === 'rust') {
+        // Seek momentarily to pre-move step? No — don't disrupt live session; instead grade using browser solver on cloned state if Base, or notify!
+        $('coach-body').innerHTML = `Last move played: <strong>${lastHumanMoveLabel}</strong>. Use <strong>👁 Peek GTO Hint</strong> on your turn to see live Rust + ResNet v2 top lines & ΔEV!`;
+      }
+    }
+
+    // ---- Rendering ----
+    function renderTurnBanner(thinking = false, activeBot = -1) {
+      const b = $('turn-banner');
+      if (!viewState) return;
+      if (viewState.gameOver) {
+        b.className = 'turn-banner over';
+        $('turn-text').innerHTML = `<strong style="color:var(--gold);">MATCH COMPLETE</strong> · Round ${viewState.round}`;
+        $('turn-hint').textContent = 'Check final standings on the right →';
+        return;
+      }
+      const cp = viewState.currentPlayer;
+      if (cp === humanSeat) {
+        b.className = 'turn-banner your-turn';
+        const phTxt = viewState.phase === 'main_action' ? 'Click chips to take gems, or Buy / Reserve a card' : `Action required: ${viewState.phase.replace(/_/g, ' ')}`;
+        $('turn-text').innerHTML = `<strong style="color:var(--green);">YOUR TURN (Player ${humanSeat + 1})</strong> · Round ${viewState.round}${viewState.finalRound ? ' · <span style="color:var(--red);">FINAL ROUND!</span>' : ''}`;
+        $('turn-hint').textContent = phTxt;
+      } else {
+        b.className = 'turn-banner bot-turn';
+        const actor = activeBot >= 0 ? activeBot : cp;
+        $('turn-text').innerHTML = `<strong style="color:${SEAT_COLORS[actor]};">BOT P${actor + 1} ${thinking ? 'THINKING…' : 'PLAYING'}</strong> · Round ${viewState.round}${viewState.finalRound ? ' · <span style="color:var(--red);">FINAL ROUND!</span>' : ''}`;
+        $('turn-hint').textContent = backendMode === 'rust' ? 'Running Rust + MPS ResNet v2…' : 'Running SO-ISMCTS + DCFR…';
+      }
+    }
+
+    function canHumanBuySlot(slotIdx) {
+      if (!viewState || viewState.gameOver || viewState.currentPlayer !== humanSeat || viewState.phase !== 'main_action') return false;
+      if (backendMode === 'rust') {
+        return legalList.some((a) => a.type === 'buy_visible' && a.slot === slotIdx);
+      }
+      const b = viewState.board[slotIdx];
+      return b && b.cardId !== null && canAffordCard(rawJsState, humanSeat, cardById(b.cardId));
+    }
+
+    function canHumanReserveSlot(slotIdx) {
+      if (!viewState || viewState.gameOver || viewState.currentPlayer !== humanSeat || viewState.phase !== 'main_action') return false;
+      if (backendMode === 'rust') {
+        return legalList.some((a) => a.type === 'reserve_visible' && a.slot === slotIdx);
+      }
+      const b = viewState.board[slotIdx];
+      return b && b.cardId !== null && viewState.players[humanSeat].reserved.length < 3;
+    }
+
+    function canHumanBuyReserved(rIdx) {
+      if (!viewState || viewState.gameOver || viewState.currentPlayer !== humanSeat || viewState.phase !== 'main_action') return false;
+      if (backendMode === 'rust') {
+        return legalList.some((a) => a.type === 'buy_reserved' && a.idx === rIdx);
+      }
+      const rc = viewState.players[humanSeat].reserved[rIdx];
+      return rc && canAffordCard(rawJsState, humanSeat, cardById(rc.cardId));
+    }
+
+    function render() {
+      if (!viewState) return;
+      const st = viewState;
+      const isHumanTurn = !st.gameOver && st.currentPlayer === humanSeat && !botRunning;
+
+      $('round-pill').textContent = `Round ${st.round}${st.finalRound ? ' · Final!' : ''}`;
+      $('btn-undo').disabled = botRunning || (backendMode === 'rust' ? rustUndoSteps.length <= 1 : jsUndoStack.length <= 1);
+      $('btn-toggle-hint').disabled = !isHumanTurn || st.phase !== 'main_action';
+      renderTurnBanner(botRunning, st.currentPlayer);
+
+      // Micro-phase action bar (DiscardGem, ChooseNoble, ChooseCity, Orient/TP/Strongholds triggers!)
+      const mBar = $('micro-bar');
+      if (isHumanTurn && st.phase !== 'main_action') {
+        mBar.className = 'micro-bar show';
+        mBar.innerHTML = `<strong>ACTION REQUIRED (${st.phase.replace(/_/g, ' ').toUpperCase()}):</strong>`;
+        legalList.forEach((act) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn primary';
+          btn.textContent = act.label || act.type;
+          btn.addEventListener('click', () => playHumanAction(act, act.label || act.type));
+          mBar.appendChild(btn);
+        });
+      } else {
+        mBar.className = 'micro-bar';
+        mBar.innerHTML = '';
+      }
+
+      // Expansion pills & badge
+      $('exp-cities').classList.toggle('on', st.expansions.cities);
+      $('exp-tp').classList.toggle('on', st.expansions.trading_posts);
+      $('exp-orient').classList.toggle('on', st.expansions.orient);
+      $('exp-sh').classList.toggle('on', st.expansions.strongholds);
+      const activeExps = [
+        st.expansions.cities && 'Cities',
+        st.expansions.trading_posts && 'Trading Posts',
+        st.expansions.orient && 'Orient',
+        st.expansions.strongholds && 'Strongholds',
+      ].filter(Boolean);
+      $('exp-badge').textContent = activeExps.length ? activeExps.join(' + ') : 'Base 4p · Target 15 VP';
+
+      // Patrons (Nobles or Cities)
+      const pRow = $('patrons-row');
+      pRow.innerHTML = '';
+      if (st.expansions.cities) {
+        $('patrons-title').textContent = 'CITY OBJECTIVES (CLAIM TO TRIGGER FINAL ROUND)';
+        st.cities.forEach((cid) => {
+          const im = document.createElement('img');
+          im.className = 'patron-img';
+          im.src = `./cards/cities/${cid}.jpg`;
+          pRow.appendChild(im);
+        });
+      } else {
+        $('patrons-title').textContent = 'NOBLE PATRONS (+3 VP)';
+        st.nobles.forEach((nid) => {
+          const im = document.createElement('img');
+          im.className = 'patron-img';
+          im.src = `./cards/nobles/${nid}.jpg`;
+          pRow.appendChild(im);
+        });
+      }
+
+      // Gem Bank
+      const chipsRow = $('chips-row');
+      chipsRow.innerHTML = '';
+      for (let c = 0; c < 6; c++) {
+        const cnt = c < 5 ? st.bankGems[c] : st.bankGold;
+        const picked = selectedGems.filter((x) => x === c).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gem-chip'
+          + (picked > 0 ? ' selected' : '')
+          + (flashGems.has(c) ? ' bot-flash' : '')
+          + (!isHumanTurn || st.phase !== 'main_action' || c === 5 || cnt === 0 ? ' disabled' : '');
+        btn.innerHTML = `
+          <img src="./cards/tokens/${COLORS[c]}.jpg" alt="${COLOR_LABELS[c]}" />
+          <span class="chip-cnt">${cnt}</span>
+          ${picked > 0 ? `<span class="chip-pick">+${picked}</span>` : ''}
+        `;
+        if (isHumanTurn && st.phase === 'main_action' && c < 5 && cnt > 0) {
+          btn.addEventListener('click', () => toggleGemPick(c, cnt));
+        }
+        chipsRow.appendChild(btn);
+      }
+
+      const canTake2 = selectedGems.length === 2 && selectedGems[0] === selectedGems[1] && st.bankGems[selectedGems[0]] >= 4;
+      const distinctSet = new Set(selectedGems);
+      const availNonZero = st.bankGems.filter((g) => g > 0).length;
+      const canTakeDist = selectedGems.length > 0 && distinctSet.size === selectedGems.length && selectedGems.length === Math.min(3, availNonZero);
+      // Also allow taking 1-2 distinct if legal in bank
+      const validGems = isHumanTurn && st.phase === 'main_action' && (canTake2 || canTakeDist);
+      $('btn-confirm-gems').classList.toggle('hidden', !validGems);
+      $('btn-clear-gems').classList.toggle('hidden', selectedGems.length === 0);
+
+      // Hint top slot highlight
+      const hintTopSlot = (hintVisible && hintReport?.moves?.[0]?.action && (hintReport.moves[0].action.type === 'buy_visible' || hintReport.moves[0].action.type === 'reserve_visible'))
+        ? hintReport.moves[0].action.slot : -1;
+
+      // Market Grid (T3 -> T1)
+      const grid = $('market-grid');
+      grid.innerHTML = '';
+      for (let tier = 2; tier >= 0; tier--) {
+        const row = document.createElement('div');
+        row.className = 'tier-row' + (st.expansions.orient ? ' orient' : '');
+
+        const deck = document.createElement('div');
+        deck.className = 'deck-slot';
+        const canBlind = isHumanTurn && st.phase === 'main_action' && st.deckCounts[tier] > 0 && st.players[humanSeat].reserved.length < 3;
+        deck.innerHTML = `
+          <img src="./cards/backs/tier${tier + 1}.jpg" alt="T${tier + 1}" />
+          <span class="slot-tag">T${tier + 1}</span>
+          <span class="deck-cnt">${st.deckCounts[tier]}</span>
+          ${canBlind ? `<div class="card-hover-actions"><button class="mini-act res" data-blind="${tier}">Blind +G</button></div>` : ''}
+        `;
+        const bBtn = deck.querySelector('[data-blind]');
+        if (bBtn) {
+          bBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const act = backendMode === 'rust' ? { type: 'reserve_deck', deck: tier } : { type: 'reserve_deck', tier };
+            playHumanAction(act, `Blind Reserve T${tier + 1} Deck + Gold`);
+          });
+        }
+        row.appendChild(deck);
+
+        const flex = document.createElement('div');
+        flex.className = 'cards-flex';
+        const maxCols = st.expansions.orient ? 6 : 4;
+        for (let col = 0; col < maxCols; col++) {
+          const sIdx = tier * 6 + col;
+          const b = st.board[sIdx];
+          const div = document.createElement('div');
+          div.className = 'market-card';
+          if (b && b.cardId !== null) {
+            const cObj = cardById(b.cardId);
+            const canBuy = canHumanBuySlot(sIdx);
+            const canRes = canHumanReserveSlot(sIdx);
+            if (canBuy) div.classList.add('affordable');
+            if (flashSlot === sIdx) div.classList.add('bot-flash');
+            if (hintTopSlot === sIdx) div.classList.add('hint-top');
+
+            div.innerHTML = `
+              <img src="./cards/dev/${b.cardId}.jpg" alt="Card ${b.cardId}" />
+              <span class="slot-tag">${slotLabel(sIdx)}</span>
+              ${canBuy ? `<span class="card-badge buy">BUYABLE</span>` : ''}
+              ${b.shOwner !== null ? `<span class="sh-badge" style="border-color:${SEAT_COLORS[b.shOwner]};">P${b.shOwner + 1} ♜×${b.shCount}</span>` : ''}
+              ${(canBuy || canRes) ? `<div class="card-hover-actions">
+                ${canBuy ? `<button class="mini-act buy" data-act="buy">Buy</button>` : ''}
+                ${canRes ? `<button class="mini-act res" data-act="res">Reserve +G</button>` : ''}
+              </div>` : ''}
+            `;
+            const buyBtn = div.querySelector('[data-act="buy"]');
+            if (buyBtn) {
+              buyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // Pick the legal buy_visible action (preferring minimum double_golds)
+                let act = { type: 'buy_visible', slot: sIdx, double_golds: 0, cardId: b.cardId };
+                if (backendMode === 'rust') {
+                  act = legalList.find((a) => a.type === 'buy_visible' && a.slot === sIdx) || act;
+                }
+                const colN = cObj.bonus_color ? (cObj.bonus_color[0].toUpperCase() + cObj.bonus_color.slice(1)) : 'Orient';
+                playHumanAction(act, `Buy ${slotLabel(sIdx)} (${colN} · ${cObj.points} VP)`);
+              });
+            }
+            const resBtn = div.querySelector('[data-act="res"]');
+            if (resBtn) {
+              resBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const act = { type: 'reserve_visible', slot: sIdx, cardId: b.cardId };
+                const colN = cObj.bonus_color ? (cObj.bonus_color[0].toUpperCase() + cObj.bonus_color.slice(1)) : 'Orient';
+                playHumanAction(act, `Reserve ${slotLabel(sIdx)} (${colN} · ${cObj.points} VP)${st.bankGold > 0 ? ' + Gold' : ''}`);
+              });
+            }
+          }
+          flex.appendChild(div);
+        }
+        row.appendChild(flex);
+        grid.appendChild(row);
+      }
+
+      // Players Grid (Bought + Reserved + Hover Zoom)
+      const pGrid = $('players-grid');
+      pGrid.innerHTML = '';
+      const zoomEl = $('card-zoom-popover');
+      const showZoom = (e, src, cap, sub) => {
+        $('zoom-img').src = src;
+        $('zoom-cap').textContent = cap;
+        $('zoom-sub').textContent = sub;
+        zoomEl.style.display = 'block';
+        const r = e.currentTarget.getBoundingClientRect();
+        zoomEl.style.left = `${Math.min(window.innerWidth - 190, Math.max(12, r.left + r.width / 2 - 87))}px`;
+        zoomEl.style.top = `${r.top > 280 ? r.top - 266 : r.bottom + 10}px`;
+      };
+      const hideZoom = () => { zoomEl.style.display = 'none'; };
+
+      for (let i = 0; i < 4; i++) {
+        const pl = st.players[i];
+        const prevPl = prevViewState ? prevViewState.players[i] : null;
+        const isYou = i === humanSeat;
+        const isAct = i === st.currentPlayer && !st.gameOver;
+        const card = document.createElement('div');
+        card.className = 'p-card' + (isYou ? ' you-seat' : '') + (isAct ? ' active' : '');
+        const bonHtml = pl.bonuses.map((v, c) => `<span class="sq c-${c}">${v}</span>`).join('');
+        const totTok = pl.gems.reduce((a, b) => a + b, 0) + pl.gold;
+        const tokHtml = pl.gems.map((v, c) => `<span class="sq c-${c}" style="border-radius:50%;">${v}</span>`).join('') + `<span class="sq c-5" style="border-radius:50%;">${pl.gold}</span>`;
+        card.innerHTML = `
+          <div class="p-head">
+            <span class="p-name">
+              <span class="p-dot" style="background:${SEAT_COLORS[i]};"></span>
+              P${i + 1}
+              ${isYou ? '<span class="you-tag">YOU</span>' : '<span class="bot-tag">GTO</span>'}
+            </span>
+            <span class="p-vp">${pl.points} VP</span>
+          </div>
+          <div class="mini-row"><span class="mini-lbl">Bon</span>${bonHtml}</div>
+          <div class="mini-row"><span class="mini-lbl">Tok ${totTok}</span>${tokHtml}</div>
+          <div class="tray-lbl bought"><span>BOUGHT (${pl.purchased.length})</span><span>${pl.nobles.length ? `Nobles: ${pl.nobles.length}` : ''}${pl.claimedCity !== null ? ' · City ★' : ''}</span></div>
+          <div class="bought-strip"></div>
+          <div class="tray-lbl reserved"><span>RESERVED (${pl.reserved.length}/3)</span></div>
+          <div class="res-strip"></div>
+        `;
+
+        // Bought cards + Nobles
+        const bStrip = card.querySelector('.bought-strip');
+        if (pl.nobles.length === 0 && pl.purchased.length === 0) {
+          bStrip.innerHTML = '<span class="tray-empty">No cards bought yet</span>';
+        } else {
+          pl.nobles.forEach((nid) => {
+            const nim = document.createElement('img');
+            nim.className = 'noble-mini';
+            nim.src = `./cards/nobles/${nid}.jpg`;
+            nim.addEventListener('mouseenter', (e) => showZoom(e, nim.src, `${isYou ? 'You' : `Bot P${i + 1}`} Claimed Noble (+3 VP)`, 'Automatic +3 VP bonus'));
+            nim.addEventListener('mouseleave', hideZoom);
+            bStrip.appendChild(nim);
+          });
+          const prevCnt = prevPl ? prevPl.purchased.length : pl.purchased.length;
+          pl.purchased.forEach((cid, idx) => {
+            const cObj = cardById(cid);
+            const im = document.createElement('img');
+            im.className = 'bought-thumb' + (idx >= prevCnt ? ' just-bought' : '');
+            im.src = `./cards/dev/${cid}.jpg`;
+            const colN = cObj.bonus_color ? (cObj.bonus_color[0].toUpperCase() + cObj.bonus_color.slice(1)) : 'Orient';
+            im.addEventListener('mouseenter', (e) => showZoom(e, im.src, `${isYou ? 'You' : `Bot P${i + 1}`} Bought · T${cObj.tier + 1} (${cObj.points} VP)`, `Bonus: ${colN}${idx >= prevCnt ? ' · JUST BOUGHT!' : ''}`));
+            im.addEventListener('mouseleave', hideZoom);
+            bStrip.appendChild(im);
+          });
+          requestAnimationFrame(() => { bStrip.scrollLeft = bStrip.scrollWidth; });
+        }
+
+        // Reserved cards (hide opponent blind reserves until game over!)
+        const rStrip = card.querySelector('.res-strip');
+        if (pl.reserved.length === 0) {
+          rStrip.innerHTML = '<span class="tray-empty">None reserved</span>';
+        } else {
+          pl.reserved.forEach((rc, rIdx) => {
+            const cObj = cardById(rc.cardId);
+            const hiddenFromHuman = !isYou && !rc.isPublic && !st.gameOver;
+            const im = document.createElement('img');
+            const buyable = isYou && canHumanBuyReserved(rIdx);
+            im.className = 'res-thumb' + (buyable ? ' buyable' : '');
+            im.src = hiddenFromHuman ? `./cards/backs/tier${cObj.tier + 1}.jpg` : `./cards/dev/${rc.cardId}.jpg`;
+            im.addEventListener('mouseenter', (e) => {
+              if (hiddenFromHuman) {
+                showZoom(e, im.src, `Bot P${i + 1} Blind Reserve (Tier ${cObj.tier + 1})`, 'Hidden from opponents until bought');
+              } else {
+                showZoom(e, im.src, `${isYou ? 'Your' : `Bot P${i + 1}`} Reserved · T${cObj.tier + 1} (${cObj.points} VP)`, buyable ? 'Click to BUY right now!' : 'Locked in reserved hand');
+              }
+            });
+            im.addEventListener('mouseleave', hideZoom);
+            if (buyable) {
+              im.addEventListener('click', () => {
+                hideZoom();
+                let act = { type: 'buy_reserved', idx: rIdx, double_golds: 0, cardId: rc.cardId };
+                if (backendMode === 'rust') {
+                  act = legalList.find((a) => a.type === 'buy_reserved' && a.idx === rIdx) || act;
+                }
+                playHumanAction(act, `Buy Reserved T${cObj.tier + 1} (${cObj.points} VP)`);
+              });
+            }
+            rStrip.appendChild(im);
+          });
+        }
+        pGrid.appendChild(card);
+      }
+    }
+
+    function toggleGemPick(c, bankCnt) {
+      const countInSel = selectedGems.filter((x) => x === c).length;
+      if (countInSel === 0) {
+        if (selectedGems.length >= 3) return;
+        // If already picked 2 of another color, reset first
+        if (selectedGems.length === 2 && selectedGems[0] === selectedGems[1]) selectedGems = [];
+        selectedGems.push(c);
+      } else if (countInSel === 1 && selectedGems.length === 1 && bankCnt >= 4) {
+        selectedGems.push(c); // Take 2 of same color!
+      } else {
+        selectedGems = selectedGems.filter((x) => x !== c);
+      }
+      render();
+    }
+
+    // ---- Bind Controls ----
+    $('btn-confirm-gems').addEventListener('click', () => {
+      if (selectedGems.length === 2 && selectedGems[0] === selectedGems[1]) {
+        const c = selectedGems[0];
+        playHumanAction({ type: 'take_two', color: c }, `Take 2 ${COLOR_LABELS[c]}`);
+      } else {
+        let mask = 0;
+        const names = [];
+        for (const c of selectedGems) { mask |= (1 << c); names.push(COLOR_LABELS[c]); }
+        playHumanAction({ type: 'take_distinct', mask }, `Take ${names.join(' + ')}`);
+      }
+    });
+    $('btn-clear-gems').addEventListener('click', () => { selectedGems = []; render(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !$('btn-confirm-gems').classList.contains('hidden')) {
+        $('btn-confirm-gems').click();
+      }
+    });
+
+    $('btn-new-match').addEventListener('click', () => startNewMatch());
+    $('btn-rematch').addEventListener('click', () => startNewMatch((humanSeat + 1) % 4));
+    $('btn-rematch-same').addEventListener('click', () => startNewMatch(humanSeat));
+    $('btn-reset-stats').addEventListener('click', () => saveStats({ wins: 0, games: 0, vpSum: 0 }));
+    $('btn-toggle-hint').addEventListener('click', () => peekGtoHint());
+    $('btn-grade-last').addEventListener('click', () => gradeLastHumanMove());
+
+    const bindExp = (id, key) => {
+      $(id).addEventListener('click', () => {
+        expansions[key] = !expansions[key];
+        startNewMatch(humanSeat);
+      });
+    };
+    bindExp('exp-cities', 'cities');
+    bindExp('exp-tp', 'trading_posts');
+    bindExp('exp-orient', 'orient');
+    bindExp('exp-sh', 'strongholds');
+
+    $('btn-undo').addEventListener('click', async () => {
+      if (botRunning) return;
+      if (backendMode === 'rust' && rustUndoSteps.length > 1) {
+        rustUndoSteps.pop();
+        const targetStep = rustUndoSteps[rustUndoSteps.length - 1];
+        const res = await fetch(`${RUST_BASE}/api/game/seek`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: rustSessionId, step: targetStep }),
+        });
+        const data = await res.json();
+        prevViewState = null;
+        viewState = normRustPayload(data);
+        legalList = data.legal_actions || [];
+        addFeed(-1, viewState.round, 'Undid back to your previous turn', false);
+        render();
+      } else if (backendMode === 'js' && jsUndoStack.length > 1) {
+        jsUndoStack.pop();
+        rawJsState = cloneState(jsUndoStack[jsUndoStack.length - 1]);
+        prevViewState = null;
+        viewState = normJsState(rawJsState);
+        legalList = legalActions(rawJsState);
+        addFeed(-1, viewState.round, 'Undid back to your previous turn', false);
+        render();
+      }
+    });
+
+    $('rust-model-select').addEventListener('change', async (e) => {
+      if (backendMode !== 'rust') return;
+      const mode = e.target.value;
+      const res = await fetch(`${RUST_BASE}/api/model/select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
+      const data = await res.json();
+      rustModelName = data.neural_model || null;
+      $('rust-model-name').textContent = rustModelName || 'Heuristic Only';
+      $('engine-badge').textContent = rustModelName ? `🦀 Rust + ${rustModelName}` : '🦀 Native Rust Hybrid GTO';
+      addFeed(-1, viewState?.round || 1, `Switched 3 Bots to: ${rustModelName || 'Upgraded Heuristic Hybrid GTO'}`, false);
+    });
+
+    // ---- Boot ----
+    renderStats();
+    Promise.all([loadCatalog('./catalog.json'), probeRustServer()]).then(() => {
+      startNewMatch();
+    });
+  </script>
+</body>
+</html>
