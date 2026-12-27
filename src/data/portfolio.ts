@@ -40,7 +40,7 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
       'Decomposes ~30,000 compound expansion actions per turn into a 12-state micro-phase automaton (~25 branches/step). Combines 4-thread Single-Observer Information-Set MCTS (SO-ISMCTS) with availability-damped PUCT, a 4-player Discounted Regret-Matching+ (DCFR) and Quantal-Regularized Equilibrium subgame solver, an Exact PIMC-Maxⁿ endgame solver with shallow upper-bound pruning, and a 224-feature seat-rotated PyTorch 3-head ResNet (Policy, 4p Value, Deep CFR Regrets) hot-loaded into pure Rust with zero FFI overhead.',
     highlights: [
       'Live zero-backend browser demo running in-browser 4-color SO-ISMCTS + 4p DCFR/RM+ with all 165 physical card scans, ML Coach, Move Grader, and time-travel replay.',
-      '83.3% 4-player Arena win rate across Base + Cities + Trading Posts + Orient + Strongholds combined (vs. 25% 4-player parity).',
+      '83.3% 4-player Arena win rate across Base + Cities + Trading Posts + Orient + Strongholds combined (vs. 25% 4-player parity), plus a 100,000-game Base strategy & 40,072-turn Hybrid GTO self-play deck (.pptx).',
       'Accompanied by a 1080p 60fps 3Blue1Brown-style Manim explainer episode and a complete 19-page from-scratch technical PDF guide with 6 worked numerical traces.'
     ],
     year: '2026',
