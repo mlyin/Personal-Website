@@ -515,7 +515,7 @@
 
     function solveAndRender() {
       const st = currentState();
-      currentReport = solveGTOBrowser(st, { simulations: 520, cfrIters: 220 });
+      currentReport = solveGTOBrowser(st, { simulations: autoTimer ? 360 : 750, cfrIters: 220 });
       render();
     }
 
