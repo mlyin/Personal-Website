@@ -246,15 +246,30 @@
       height: 12px; border-radius: 99px; overflow: hidden; display: flex; margin: 6px 0 10px;
       border: 1px solid rgba(255,255,255,0.12);
     }
-    .moves-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .moves-table th {
-      text-align: left; font-size: 10.5px; color: var(--muted); font-weight: 700;
-      padding: 5px 6px; border-bottom: 1px solid var(--border); text-transform: uppercase;
+    .moves-filter-bar {
+      display: flex; gap: 5px; flex-wrap: wrap; margin: 6px 0 8px;
     }
-    .moves-table td { padding: 6px 6px; border-bottom: 1px solid rgba(148,163,184,0.09); }
+    .filter-pill {
+      padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      cursor: pointer; transition: all 0.14s;
+    }
+    .filter-pill:hover { border-color: var(--blue); color: var(--text); }
+    .filter-pill.active { border-color: var(--gold); background: rgba(244, 208, 63, 0.16); color: var(--gold); }
+    .moves-scroll {
+      max-height: 430px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 8px; background: rgba(7, 11, 19, 0.35);
+    }
+    .moves-table { width: 100%; border-collapse: collapse; font-size: 11.8px; }
+    .moves-table thead th {
+      position: sticky; top: 0; z-index: 2; background: #0d1424;
+      text-align: left; font-size: 10px; color: var(--muted); font-weight: 700;
+      padding: 6px 6px; border-bottom: 1px solid var(--border); text-transform: uppercase;
+    }
+    .moves-table td { padding: 5.5px 6px; border-bottom: 1px solid rgba(148,163,184,0.09); }
     .moves-table tr { cursor: pointer; }
     .moves-table tr:hover td { background: rgba(88, 196, 221, 0.08); }
-    .freq-track { width: 64px; height: 7px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .freq-track { width: 48px; height: 6px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 5px; }
     .freq-fill { height: 100%; background: var(--gold); }
 
     /* Video Tab Panel */
@@ -375,19 +390,24 @@
         <div id="eq-bar" class="eq-bar"></div>
 
         <div class="section-kicker" style="margin-top:8px;">
-          <span>GTO MIXED STRATEGY TABLE (CLICK ANY LINE TO PLAY)</span>
+          <span id="moves-heading">ALL LEGAL DECISIONS (100% EVALUATED)</span>
+          <span style="color:var(--muted);font-weight:600;text-transform:none;">Click any row to play</span>
         </div>
-        <table class="moves-table">
-          <thead>
-            <tr>
-              <th>Action</th>
-              <th>GTO %</th>
-              <th>Win EV</th>
-              <th>ΔEV</th>
-            </tr>
-          </thead>
-          <tbody id="moves-tbody"></tbody>
-        </table>
+        <div id="moves-filter-bar" class="moves-filter-bar"></div>
+        <div class="moves-scroll">
+          <table class="moves-table">
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>GTO %</th>
+                <th>Win EV</th>
+                <th>ΔEV</th>
+                <th>Sims</th>
+              </tr>
+            </thead>
+            <tbody id="moves-tbody"></tbody>
+          </table>
+        </div>
       </aside>
     </main>
   </div>
@@ -427,6 +447,7 @@
     let selectedGems = []; // color indices
     let autoTimer = null;
     let lastGrade = null;
+    let moveFilter = 'all';
 
     const $ = (id) => document.getElementById(id);
 
@@ -475,7 +496,7 @@
 
     function solveAndRender() {
       const st = currentState();
-      currentReport = solveGTOBrowser(st, { simulations: 340, cfrIters: 200 });
+      currentReport = solveGTOBrowser(st, { simulations: 520, cfrIters: 220 });
       render();
     }
 
@@ -571,7 +592,7 @@
       $('btn-confirm-gems').classList.toggle('hidden', !validGemSelection);
       $('btn-clear-gems').classList.toggle('hidden', selectedGems.length === 0);
 
-      // Build map of slot -> best GTO badge
+      // Build map of slot -> best GTO badge (only show when GTO >= 4%)
       const slotBadge = {};
       if (rep) {
         for (const m of rep.moves) {
@@ -678,15 +699,46 @@
           $('grade-slot').innerHTML = `<span style="color:var(--muted);">Move Grader: play any move on the board to see ΔEV feedback</span>`;
         }
 
+        const allMoves = rep.moves;
+        $('moves-heading').textContent = `ALL ${allMoves.length} LEGAL DECISIONS (100% EVALUATED)`;
+
+        const counts = { all: allMoves.length, buy: 0, take3: 0, take2: 0, reserve: 0 };
+        allMoves.forEach((m) => { if (counts[m.category] !== undefined) counts[m.category]++; });
+        if (moveFilter !== 'all' && counts[moveFilter] === 0) moveFilter = 'all';
+
+        const filterDefs = [
+          ['all', `All (${counts.all})`],
+          ['buy', `Buy (${counts.buy})`],
+          ['take3', `Take 3 (${counts.take3})`],
+          ['take2', `Take 2 (${counts.take2})`],
+          ['reserve', `Reserve (${counts.reserve})`],
+        ];
+        const fBar = $('moves-filter-bar');
+        fBar.innerHTML = '';
+        filterDefs.forEach(([key, label]) => {
+          if (key !== 'all' && counts[key] === 0) return;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'filter-pill' + (moveFilter === key ? ' active' : '');
+          b.textContent = label;
+          b.addEventListener('click', () => { moveFilter = key; render(); });
+          fBar.appendChild(b);
+        });
+
+        const visibleMoves = moveFilter === 'all' ? allMoves : allMoves.filter((m) => m.category === moveFilter);
         const tbody = $('moves-tbody');
         tbody.innerHTML = '';
-        rep.moves.slice(0, 8).forEach((m) => {
+        visibleMoves.forEach((m) => {
           const tr = document.createElement('tr');
+          const dPct = m.deltaEv * 100;
+          const dStr = Math.abs(dPct) < 0.05 ? '0.0%' : `${dPct.toFixed(1)}%`;
+          const dCol = Math.abs(dPct) < 0.05 ? 'var(--green)' : dPct > -1.0 ? 'var(--gold)' : 'var(--red)';
           tr.innerHTML = `
             <td style="font-weight:600;">${m.label}</td>
-            <td style="white-space:nowrap;"><span class="freq-track"><span class="freq-fill" style="width:${(m.gtoFreq * 100).toFixed(0)}%;"></span></span>${(m.gtoFreq * 100).toFixed(0)}%</td>
+            <td style="white-space:nowrap;"><span class="freq-track"><span class="freq-fill" style="width:${Math.min(100, m.gtoFreq * 100).toFixed(0)}%;"></span></span>${(m.gtoFreq * 100).toFixed(0)}%</td>
             <td style="color:var(--green);font-weight:700;">${(m.ev * 100).toFixed(1)}%</td>
-            <td style="color:${Math.abs(m.deltaEv) < 0.005 ? 'var(--muted)' : 'var(--red)'};">${(m.deltaEv * 100).toFixed(1)}%</td>
+            <td style="color:${dCol};">${dStr}</td>
+            <td style="color:var(--muted);font-size:10.5px;">${m.visits}</td>
           `;
           tr.addEventListener('click', () => commitAction(m.action, false));
           tbody.appendChild(tr);

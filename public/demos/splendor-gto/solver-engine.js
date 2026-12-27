@@ -355,13 +355,18 @@ export function legalActions(st) {
   for (let c = 0; c < 5; c++) {
     if (st.bankGems[c] >= 4) acts.push({ type: 'take_two', color: c });
   }
-  // 5. Reserve visible (if < 3)
+  // 5. Reserve visible & blind top-deck (if < 3)
   if (pl.reserved.length < 3) {
     for (let s = 0; s < 18; s++) {
       const slot = st.board[s];
       if (slot.cardId === null) continue;
       if (slot.shOwner !== null && slot.shOwner !== p) continue;
       acts.push({ type: 'reserve_visible', slot: s, cardId: slot.cardId });
+    }
+    for (let tier = 0; tier < 3; tier++) {
+      if (st.decks[tier].length > 0) {
+        acts.push({ type: 'reserve_deck', tier });
+      }
     }
   }
   if (acts.length === 0) acts.push({ type: 'pass' });
@@ -374,7 +379,16 @@ export function actionKey(a) {
   if (a.type === 'buy_visible') return `bv_${a.slot}`;
   if (a.type === 'buy_reserved') return `br_${a.idx}`;
   if (a.type === 'reserve_visible') return `rv_${a.slot}`;
+  if (a.type === 'reserve_deck') return `rd_${a.tier}`;
   return 'pass';
+}
+
+export function actionCategory(a) {
+  if (a.type === 'buy_visible' || a.type === 'buy_reserved') return 'buy';
+  if (a.type === 'take_distinct') return 'take3';
+  if (a.type === 'take_two') return 'take2';
+  if (a.type === 'reserve_visible' || a.type === 'reserve_deck') return 'reserve';
+  return 'other';
 }
 
 export function slotLabel(slot) {
@@ -401,6 +415,9 @@ export function describeAction(a, st) {
   }
   if (a.type === 'reserve_visible') {
     return `Reserve ${slotLabel(a.slot)}`;
+  }
+  if (a.type === 'reserve_deck') {
+    return `Reserve T${a.tier + 1} Deck (Blind)`;
   }
   return 'Pass';
 }
@@ -550,6 +567,12 @@ export function applyAction(st, action) {
     const di = Math.floor(action.slot / 6) + (action.slot % 6 >= 4 ? 3 : 0);
     slot.cardId = st.decks[di].pop() ?? null;
     if (st.bankGold > 0) { st.bankGold -= 1; pl.gold += 1; }
+  } else if (action.type === 'reserve_deck') {
+    const cid = st.decks[action.tier].pop();
+    if (cid !== undefined) {
+      pl.reserved.push({ cardId: cid, isPublic: false });
+    }
+    if (st.bankGold > 0) { st.bankGold -= 1; pl.gold += 1; }
   } else if (action.type === 'buy_visible') {
     const slot = st.board[action.slot];
     const card = cardById(slot.cardId);
@@ -685,9 +708,38 @@ export function evaluateHeuristic4p(st) {
       s += eb * wEng * (0.85 + 0.12 * Math.min(3, demand[c]));
     }
     const gs = pl.gems[0] + pl.gems[1] + pl.gems[2] + pl.gems[3] + pl.gems[4];
-    s += gs <= 6 ? gs * 0.34 : 6 * 0.34 + (gs - 6) * 0.18;
-    const gVal = (st.expansions.trading_posts && (pl.tpMask & (1 << 2))) ? 1.15 : 0.58;
+    s += gs <= 6 ? gs * 0.36 : 6 * 0.36 + (gs - 6) * 0.22;
+    const gVal = (st.expansions.trading_posts && (pl.tpMask & (1 << 2))) ? 1.15 : 0.54;
     s += pl.gold * gVal + pl.doubleGolds * 1.35;
+
+    // Near-affordable card readiness (strictly smaller than actually buying, rewards taking gems toward real targets!)
+    let bestReady = 0;
+    for (let slot = 0; slot < 18; slot++) {
+      const sl = st.board[slot];
+      if (sl.cardId === null) continue;
+      if (sl.shOwner !== null && sl.shOwner !== p) continue;
+      const card = cardById(sl.cardId);
+      const def = cardTokenDeficit(pl, card, st.expansions.trading_posts);
+      if (def === 0) {
+        bestReady = Math.max(bestReady, card.points * 0.35 + 0.32);
+      } else if (def === 1) {
+        bestReady = Math.max(bestReady, card.points * 0.16 + 0.14);
+      } else if (def === 2) {
+        bestReady = Math.max(bestReady, card.points * 0.08 + 0.06);
+      }
+    }
+    s += bestReady;
+
+    // Reserved cards: only valuable when realistically close to purchase (prevents Turn-1 blind Tier-3 reserve spam!)
+    for (const rc of pl.reserved) {
+      const card = cardById(rc.cardId);
+      const def = cardTokenDeficit(pl, card, st.expansions.trading_posts);
+      if (def <= 3) {
+        s += (card.points * 0.30 + 0.15) / (1 + 0.5 * def);
+      } else {
+        s += 0.03;
+      }
+    }
     if (!st.expansions.cities) {
       let bn = 0;
       for (const nid of st.nobles) {
@@ -736,25 +788,40 @@ function heuristicPriors(st, actions) {
   const logits = actions.map((a) => {
     if (a.type === 'buy_visible' || a.type === 'buy_reserved') {
       const card = cardById(a.cardId);
-      let v = 3.5 + card.points * 1.6 + card.bonus_count * 0.9;
+      let v = 3.6 + card.points * 1.6 + card.bonus_count * 0.95;
       if (playerTotalPoints(pl, st.expansions) + card.points >= 15 && !st.expansions.cities) v += 5.0;
       return v;
     }
     if (a.type === 'take_distinct') {
-      let v = 1.6;
-      for (let c = 0; c < 5; c++) if (a.mask & (1 << c)) v += Math.min(4, wanted[c]) * 0.35;
-      if (playerTotalTokens(pl) + 3 > 10) v -= 0.7;
+      let cnt = 0;
+      for (let c = 0; c < 5; c++) if (a.mask & (1 << c)) cnt++;
+      let v = 1.2 + cnt * 0.52;
+      for (let c = 0; c < 5; c++) if (a.mask & (1 << c)) v += Math.min(4, wanted[c]) * 0.38;
+      if (playerTotalTokens(pl) + cnt > 10) v -= 0.75;
       return v;
     }
     if (a.type === 'take_two') {
-      let v = 1.6 + Math.min(5, wanted[a.color]) * 0.55;
+      let v = 1.7 + Math.min(5, wanted[a.color]) * 0.55;
       if (st.expansions.trading_posts && (pl.tpMask & (1 << 1))) v += 1.45;
-      if (playerTotalTokens(pl) + 2 > 10) v -= 0.7;
+      if (playerTotalTokens(pl) + 2 > 10) v -= 0.75;
       return v;
     }
     if (a.type === 'reserve_visible') {
       const card = cardById(a.cardId);
-      return 1.0 + card.points * 0.55 + (st.bankGold > 0 ? 0.75 : 0);
+      const def = cardTokenDeficit(pl, card, st.expansions.trading_posts);
+      let v = 0.75 + (def <= 3 ? card.points * 0.45 : card.points * 0.14) + (st.bankGold > 0 ? 0.50 : 0);
+      // Hate-draft bonus only when an opponent is genuinely about to buy a high-VP card
+      for (let opp = 0; opp < 4; opp++) {
+        if (opp !== p && card.points >= 2 && cardTokenDeficit(st.players[opp], card, st.expansions.trading_posts) <= 1) {
+          v += 1.15;
+          break;
+        }
+      }
+      if (playerTotalTokens(pl) >= 10) v -= 0.5;
+      return v;
+    }
+    if (a.type === 'reserve_deck') {
+      return st.bankGold > 0 ? 0.55 + a.tier * 0.06 : 0.05;
     }
     return 0.1;
   });
@@ -764,8 +831,10 @@ function heuristicPriors(st, actions) {
   return ex.map((e) => e / sum);
 }
 
-/** Runs real 4-Color SO-ISMCTS + 4-Player DCFR/RM+ & QRE right in the browser! */
-export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 } = {}) {
+/** Runs real 4-Color SO-ISMCTS + 4-Player DCFR/RM+ & QRE right in the browser!
+ *  Guarantees EVERY unique legal action gets individually simulated & evaluated (ZERO dummy 0.25 EVs).
+ */
+export function solveGTOBrowser(rootState, { simulations = 480, cfrIters = 220 } = {}) {
   const t0 = performance.now();
   const p0 = rootState.currentPlayer;
   const rootActs = legalActions(rootState);
@@ -787,10 +856,60 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
   const rootPriors = heuristicPriors(rootState, rootActs);
   const nodes = [{ edges: rootActs.map((a, i) => ({ action: a, prior: rootPriors[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) }];
 
-  // 1. 4-Color SO-ISMCTS
-  for (let sim = 0; sim < simulations; sim++) {
+  const evalLeafRollout = (st, rRng) => {
+    const vStatic = evaluateHeuristic4p(st);
+    let vRoll = vStatic;
+    if (!st.gameOver) {
+      const rSt = cloneState(st);
+      // Symmetric full-round rollout returning to p0 so every seat gets equal turns
+      const plies = ((p0 - rSt.currentPlayer + 4) % 4) + 4;
+      for (let d = 0; d < plies && !rSt.gameOver; d++) {
+        const la = legalActions(rSt);
+        if (!la.length) break;
+        const pr = heuristicPriors(rSt, la);
+        let bestI = 0;
+        if (rRng() < 0.92) {
+          for (let i = 1; i < pr.length; i++) if (pr[i] > pr[bestI]) bestI = i;
+        } else {
+          bestI = Math.floor(rRng() * la.length);
+        }
+        applyAction(rSt, la[bestI]);
+      }
+      vRoll = evaluateHeuristic4p(rSt);
+    }
+    return [0, 1, 2, 3].map((k) => 0.70 * vStatic[k] + 0.30 * vRoll[k]);
+  };
+
+  // Phase 1a: Common-Random-Numbers (CRN) full-coverage seeding — EVERY unique legal decision
+  // is evaluated on the EXACT SAME 3 hidden-deck shuffles (eliminates Winner's Curse noise!).
+  const seedPerAction = 3;
+  const seedStates = [];
+  for (let s = 0; s < seedPerAction; s++) {
+    const det = cloneState(rootState);
+    for (let d = 0; d < 6; d++) if (det.decks[d].length > 1) det.decks[d] = shuffle(det.decks[d], rng);
+    seedStates.push({ det, seed: (rootState.turnNumber * 9973 + s * 1013 + 17) >>> 0 });
+  }
+  for (let ei = 0; ei < nodes[0].edges.length; ei++) {
+    const edge = nodes[0].edges[ei];
+    for (let s = 0; s < seedPerAction; s++) {
+      const st = cloneState(seedStates[s].det);
+      applyAction(st, edge.action);
+      if (edge.child < 0 && !st.gameOver) {
+        const nextActs = legalActions(st);
+        const nextPr = heuristicPriors(st, nextActs);
+        edge.child = nodes.length;
+        nodes.push({ edges: nextActs.map((a, i) => ({ action: a, prior: nextPr[i], visits: 0, tot: [0, 0, 0, 0], child: -1 })) });
+      }
+      const vals = evalLeafRollout(st, makeRng(seedStates[s].seed));
+      edge.visits += 1;
+      for (let k = 0; k < 4; k++) edge.tot[k] += vals[k];
+    }
+  }
+
+  // Phase 1b: 4-Color SO-ISMCTS PUCT refinement
+  const puctSims = Math.max(160, simulations - nodes[0].edges.length * seedPerAction);
+  for (let sim = 0; sim < puctSims; sim++) {
     const st = cloneState(rootState);
-    // Determinize unknown decks consistently
     for (let d = 0; d < 6; d++) if (st.decks[d].length > 1) st.decks[d] = shuffle(st.decks[d], rng);
 
     let ni = 0;
@@ -825,26 +944,7 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
       }
     }
 
-    // Policy-guided rollout (6 plies) blended with static eval
-    const vStatic = evaluateHeuristic4p(st);
-    let vRoll = vStatic;
-    if (!st.gameOver) {
-      const rSt = cloneState(st);
-      for (let d = 0; d < 6 && !rSt.gameOver; d++) {
-        const la = legalActions(rSt);
-        if (!la.length) break;
-        const pr = heuristicPriors(rSt, la);
-        let bestI = 0;
-        if (rng() < 0.72) {
-          for (let i = 1; i < pr.length; i++) if (pr[i] > pr[bestI]) bestI = i;
-        } else {
-          bestI = Math.floor(rng() * la.length);
-        }
-        applyAction(rSt, la[bestI]);
-      }
-      vRoll = evaluateHeuristic4p(rSt);
-    }
-    const vals = [0, 1, 2, 3].map((k) => 0.65 * vStatic[k] + 0.35 * vRoll[k]);
+    const vals = evalLeafRollout(st, rng);
     for (const [nIdx, eIdx] of path) {
       const e = nodes[nIdx].edges[eIdx];
       e.visits += 1;
@@ -852,16 +952,34 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
     }
   }
 
-  // Extract sorted MCTS root actions
+  const totalSims = nodes[0].edges.reduce((acc, e) => acc + e.visits, 0);
+
+  // Extract EVERY legal root action with its real individually simulated EV (sorted by EV first, then visits!)
   const mctsList = nodes[0].edges.map((e) => ({
     action: e.action,
     visits: e.visits,
-    q: e.visits > 0 ? e.tot.map((x) => x / e.visits) : [0.25, 0.25, 0.25, 0.25],
-  })).sort((a, b) => b.visits - a.visits || b.q[p0] - a.q[p0]);
+    q: e.tot.map((x) => x / Math.max(1, e.visits)),
+  })).sort((a, b) => b.q[p0] - a.q[p0] || b.visits - a.visits);
 
-  // 2. 4-Player Subgame DCFR(1.5, 0, 2.0) / RM+ + QRE Mixing over top K=8 moves
-  const topK = mctsList.slice(0, Math.min(8, mctsList.length));
-  const subChildren = topK.map((cand) => {
+  // 2. Apples-to-apples 1-ply opponent-aware evaluation for EVERY unique legal action + 4p DCFR/RM+ over top K=16
+  // Ensure at least the top move from every legal category (buy, take3, take2, reserve) enters the DCFR subgame!
+  const chosenSet = new Set();
+  const topK = [];
+  for (const cat of ['buy', 'take3', 'take2', 'reserve']) {
+    const firstInCat = mctsList.find((m) => actionCategory(m.action) === cat);
+    if (firstInCat) {
+      const k = actionKey(firstInCat.action);
+      if (!chosenSet.has(k)) { chosenSet.add(k); topK.push(firstInCat); }
+    }
+  }
+  for (const m of mctsList) {
+    if (topK.length >= Math.min(16, mctsList.length)) break;
+    const k = actionKey(m.action);
+    if (!chosenSet.has(k)) { chosenSet.add(k); topK.push(m); }
+  }
+  const restList = mctsList.filter((m) => !chosenSet.has(actionKey(m.action)));
+
+  const buildSubChild = (cand) => {
     const s1 = cloneState(rootState);
     applyAction(s1, cand.action);
     if (s1.gameOver) return { leaf: terminalPayoffs(s1) };
@@ -876,6 +994,18 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
       return [0, 1, 2, 3].map((k) => 0.65 * cand.q[k] + 0.35 * vLeaf[k]);
     });
     return { opp, kids, reg: kids.map(() => 0), stratSum: kids.map(() => 0) };
+  };
+
+  const subChildren = topK.map(buildSubChild);
+  const restEqs = restList.map((cand) => {
+    const ch = buildSubChild(cand);
+    if (ch.leaf) return ch.leaf;
+    // Opponent picks their best counter-response among their top 3 replies
+    let bestJ = 0;
+    for (let j = 1; j < ch.kids.length; j++) {
+      if (ch.kids[j][ch.opp] > ch.kids[bestJ][ch.opp]) bestJ = j;
+    }
+    return ch.kids[bestJ];
   });
 
   const rootReg = topK.map(() => 0);
@@ -928,13 +1058,20 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
     return out;
   });
 
-  const bestEv = Math.max(...childEqs.map((e) => e[p0]));
+  const bestEv = Math.max(
+    ...childEqs.map((e) => e[p0]),
+    ...restEqs.map((e) => e[p0])
+  );
+  // Calibrated Quantal Response Equilibrium (Logit-QRE, tau = 0.0022) blended with DCFR:
+  // Avoids artificial 60%/4% cliffs on 0.05% near-ties while still giving 99%+ to clear +2% winners!
   const qRaw = childEqs.map((e) => {
     const gap = Math.max(0, bestEv - e[p0]);
-    return gap <= 0.025 ? Math.exp(-gap / 0.0055) : 0;
+    return gap <= 0.025 ? Math.exp(-gap / 0.0022) : 0;
   });
   const qSum = qRaw.reduce((a, b) => a + b, 0);
-  const gtoFreqs = childEqs.map((_, i) => (qSum > 0 ? 0.55 * cfrAvg[i] + 0.45 * (qRaw[i] / qSum) : cfrAvg[i]));
+  const cfrMax = Math.max(...cfrAvg);
+  const cfrWeight = cfrMax < 0.92 ? 0.55 : 0.15;
+  const gtoFreqs = childEqs.map((_, i) => (qSum > 0 ? cfrWeight * cfrAvg[i] + (1 - cfrWeight) * (qRaw[i] / qSum) : cfrAvg[i]));
   const fSum = gtoFreqs.reduce((a, b) => a + b, 0) || 1;
   const normFreqs = gtoFreqs.map((f) => f / fSum);
 
@@ -947,21 +1084,23 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
   const moves = topK.map((cand, i) => ({
     action: cand.action,
     key: actionKey(cand.action),
+    category: actionCategory(cand.action),
     label: describeAction(cand.action, rootState),
     gtoFreq: normFreqs[i],
     ev: childEqs[i][p0],
-    deltaEv: childEqs[i][p0] - bestEv,
+    deltaEv: Math.min(0, childEqs[i][p0] - bestEv),
     equity4p: childEqs[i],
     visits: cand.visits,
   })).concat(
-    mctsList.slice(topK.length).map((cand) => ({
+    restList.map((cand, i) => ({
       action: cand.action,
       key: actionKey(cand.action),
+      category: actionCategory(cand.action),
       label: describeAction(cand.action, rootState),
       gtoFreq: 0,
-      ev: cand.q[p0],
-      deltaEv: cand.q[p0] - bestEv,
-      equity4p: cand.q,
+      ev: restEqs[i][p0],
+      deltaEv: Math.min(0, restEqs[i][p0] - bestEv),
+      equity4p: restEqs[i],
       visits: cand.visits,
     }))
   ).sort((a, b) => b.gtoFreq - a.gtoFreq || b.ev - a.ev);
@@ -980,7 +1119,7 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
     coachReasons.push(`Converts temporary tokens into +${c.points} VP and permanent ${c.bonus_color ? c.bonus_color : 'Orient'} engine discount.`);
   } else if (top.action.type === 'take_distinct' || top.action.type === 'take_two') {
     coachReasons.push(`Accelerates your highest-equity Tier 1–3 purchase while staying clear of the 10-token hand cap.`);
-  } else if (top.action.type === 'reserve_visible') {
+  } else if (top.action.type === 'reserve_visible' || top.action.type === 'reserve_deck') {
     coachReasons.push(`Locks a key target card out of opponents' reach and grabs a wild Gold token.`);
   }
   if (moves[1]) {
@@ -995,7 +1134,7 @@ export function solveGTOBrowser(rootState, { simulations = 360, cfrIters = 220 }
   return {
     mode: 'In-Browser SO-ISMCTS + 4p DCFR/RM+',
     elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
-    simulations,
+    simulations: totalSims,
     cfrIters,
     epsNashGap: epsGap,
     rootEquity: rootEq,
