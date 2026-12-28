@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>myvoiceclanker — Interactive Dashboard Sandbox</title>
+<meta name="description" content="Client-side interactive sandbox of myvoiceclanker: GPT-Live 1.1 phone voice agent, gpt-6-luna DTMF & hang-up delegation backend, inbound receptionist, and stereo call recording replay.">
+<link rel="stylesheet" href="./style.css">
+<script src="./demo.js" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="#new" id="brand-home" aria-label="myvoiceclanker home">
+    <span class="brand-icon">m<span>v</span></span>
+    <span>myvoiceclanker<small>Phone call assistant</small></span>
+  </a>
+  <nav aria-label="Main navigation">
+    <button class="nav active" data-view="new" type="button"><span>＋</span> New call</button>
+    <button class="nav" data-view="history" type="button"><span>◷</span> Call history <b id="history-count">3</b></button>
+    <button class="nav" data-view="receptionist" type="button"><span>☏</span> Receptionist <i id="receptionist-dot" class="ok"></i></button>
+    <button class="nav" data-view="connections" type="button"><span>⊞</span> Connections <i id="connection-dot" class="ok"></i></button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="voice-orb" id="sidebar-orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <strong>How it works</strong>
+    <p>Twilio Media Streams bridged directly to OpenAI GPT-Live (8 kHz G.711 μ-law), with a <code>gpt-6-luna</code> tool backend for keypad menus and safe hang-ups.</p>
+    <span class="local-label"><i></i> Offline browser sandbox</span>
+    <a class="portfolio-back" href="/#project/myvoiceclanker">← matthewlandonyin.com</a>
+  </div>
+</aside>
+
+<main>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="mobile-back" href="/#project/myvoiceclanker">← Portfolio</a>
+      <span id="breadcrumb">Workspace <span>/</span> New call</span>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="true" title="Toggle synthesized DTMF tones and stereo replay audio">
+        <span id="sound-dot"></span> Audio: On
+      </button>
+      <span class="sandbox-pill">Interactive Sandbox · No Live Calls</span>
+      <span class="user-badge">M<span>Matthew’s assistant</span></span>
+    </div>
+  </header>
+
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+
+  <!-- VIEW: NEW CALL -->
+  <section id="view-new" class="view">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">New call · GPT-Live 1.1 + gpt-6-luna</p>
+        <h1>Place a call</h1>
+        <p>Configure a simulated call or launch a preset scenario below.<br>Watch live streaming transcripts, in-band DTMF delegation, and stereo WAV alignment right in your browser.</p>
+      </div>
+      <div class="hero-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="quick-scenarios card">
+      <div class="quick-scenarios-head">
+        <div>
+          <p class="eyebrow" style="margin-bottom:4px">Instant interactive demos</p>
+          <h2>Run a live simulated call in one click</h2>
+        </div>
+        <span class="pill">Zero API keys · 100% client-side</span>
+      </div>
+      <div class="scenario-grid">
+        <button type="button" class="scenario-btn" data-scenario="ivr">
+          <span class="scenario-tag">Outbound · IVR + DTMF</span>
+          <strong>Store phone menu → press 0 &amp; order #</strong>
+          <small>Live model delegates to <code>gpt-6-luna</code> to press <code>0</code>, enters order digits from facts, handles barge-in, and hangs up safely after goodbye.</small>
+        </button>
+        <button type="button" class="scenario-btn" data-scenario="guardrails">
+          <span class="scenario-tag amber">Safety invariants</span>
+          <strong>Unlisted PIN &amp; premature hang-up</strong>
+          <small>Tests refusal to guess an unlisted PIN (<code>No key fits</code>) and the 30 s goodbye-window guard blocking a mid-call <code>end_call</code>.</small>
+        </button>
+        <button type="button" class="scenario-btn" data-scenario="inbound">
+          <span class="scenario-tag green">Inbound Receptionist</span>
+          <strong>Caller reaches Riverside Dental</strong>
+          <small>Runs the 6-step inbound gate, plays the recorded-call opening, collects caller details, and writes a 3-line <code>gpt-6-luna</code> summary.</small>
+        </button>
+      </div>
+    </div>
+
+    <div class="work-grid">
+      <div>
+        <form id="call-form" class="card form-card">
+          <div class="card-heading">
+            <h2>Make a call</h2>
+            <span class="pill">Live engine (gpt-live-1.1)</span>
+          </div>
+
+          <label for="to">Who are we calling?</label>
+          <input id="to" type="tel" value="+1 (800) 555-0194" placeholder="+1 (800) 555-0123" autocomplete="off" required>
+          <p class="field-help">Fictional 555 numbers only in this sandbox. The local Mac app requires an E.164 country-code number.</p>
+
+          <p class="engine-line" id="engine-line">Calls use the Live engine (<code>gpt-live-1.1</code>), which bridges Twilio 8 kHz G.711 μ-law audio directly to OpenAI’s Live WebSocket with no resampling.</p>
+
+          <div id="live-options" class="live-options">
+            <div class="option-row">
+              <label for="live-language">Language
+                <select id="live-language">
+                  <option value="English" selected>English</option>
+                  <option value="Korean">Korean</option>
+                  <option value="Japanese">Japanese</option>
+                  <option value="French">French</option>
+                  <option value="German">German</option>
+                  <option value="Hindi">Hindi</option>
+                  <option value="Spanish">Spanish</option>
+                  <option value="Mandarin Chinese">Mandarin Chinese</option>
+                  <option value="Portuguese">Portuguese</option>
+                </select>
+              </label>
+              <label for="live-voice">OpenAI voice (38 built-in)
+                <select id="live-voice"></select>
+              </label>
+              <label for="live-pace">Speaking pace
+                <select id="live-pace">
+                  <option value="slower">Slower</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="faster">Faster</option>
+                </select>
+              </label>
+            </div>
+            <p class="field-help" id="live-voice-help">The voice is fixed for the whole call. It cannot be changed by asking during the call.</p>
+
+            <label for="live-style">Tone and personality <span class="optional">optional</span></label>
+            <textarea id="live-style" rows="2" maxlength="600" placeholder="Relaxed and friendly, like talking to someone you know. Short sentences."></textarea>
+            <div class="templates" aria-label="Tone presets">
+              <button type="button" data-style="casual">Casual friend</button>
+              <button type="button" data-style="professional">Professional assistant</button>
+              <button type="button" data-style="upbeat">Upbeat</button>
+              <button type="button" data-style="">Clear</button>
+            </div>
+            <p class="field-help">Added to the assistant’s instructions for this call. It changes how it sounds, not the rules it follows.</p>
+          </div>
+
+          <h3 class="form-section">What to talk about</h3>
+          <label for="task">Topic or goal of the call</label>
+          <textarea id="task" rows="4" minlength="8" maxlength="4000" required>Check the delivery status of my delayed order. Navigate the phone menu to reach customer service, confirm a delivery date, and ask for a free replacement if lost. Do not accept additional charges.</textarea>
+          <div class="templates" aria-label="Task templates">
+            <button type="button" data-template="order">Track an order (IVR menu)</button>
+            <button type="button" data-template="refund">Request a refund</button>
+            <button type="button" data-template="appointment">Check availability</button>
+            <button type="button" data-template="chat">Just chat with me (test call)</button>
+            <button type="button" data-template="language">Practise a language (test call)</button>
+            <button type="button" data-template="voice">Hear the voice (test call)</button>
+          </div>
+
+          <label for="facts">Facts it may share <span class="optional">optional</span></label>
+          <textarea id="facts" rows="3" maxlength="6000">Name on account: Matthew Yin
+Order number: 48291
+Expected delivery date: Dec 19, 2026
+Limit: Do not accept store credit or extra fees.</textarea>
+          <p class="field-help">Only these details are shared. The backend model will never guess an account number, PIN, card number, or DOB.</p>
+
+          <label class="check-label"><input type="checkbox" id="greet-first"> Greet when the person answers</label>
+          <p class="field-help">Turn off for a support line that starts with a phone menu.</p>
+
+          <div id="skip-intro-row">
+            <label class="check-label"><input type="checkbox" id="skip-intro" checked> Skip the introduction and the transcription notice</label>
+            <p class="field-help">The assistant starts talking without saying who it is or that the call is transcribed. It still answers truthfully if asked whether it is an AI. The transcript is still saved.</p>
+          </div>
+
+          <div id="record-row">
+            <label class="check-label"><input type="checkbox" id="record-call" checked> Record this call</label>
+            <p class="field-help">Saves a local 8 kHz 16-bit stereo WAV (left: other person, right: assistant + in-band DTMF). Nothing is uploaded to Twilio.</p>
+          </div>
+
+          <div id="actions-row">
+            <label class="check-label"><input type="checkbox" id="allow-actions" checked> Let the assistant press keypad keys and end the call</label>
+            <p class="field-help" id="actions-help">Uses a small OpenAI text model (gpt-6-luna, reasoning off, max 96 tokens) to choose keypad digits and hang up safely after goodbyes.</p>
+          </div>
+
+          <div class="form-bottom">
+            <label for="duration">Call time limit
+              <select id="duration">
+                <option value="2">2 minutes · voice test</option>
+                <option value="5">5 minutes</option>
+                <option value="10" selected>10 minutes</option>
+                <option value="20">20 minutes</option>
+              </select>
+            </label>
+            <div>
+              <span class="cost-note">One call at a time · simulated in browser</span>
+              <button id="start-call" class="primary" type="submit">Start simulated call <span>↗</span></button>
+            </div>
+          </div>
+          <div id="call-blocker" class="inline-alert" hidden></div>
+        </form>
+
+        <div class="demo-card">
+          <span class="demo-icon">▷</span>
+          <div>
+            <strong>Example report</strong>
+            <p>Open a pre-built completed report with stereo WAV replay, clickable transcript seeking, and full delegation trace.</p>
+          </div>
+          <button class="text-button" id="demo" type="button">View example <span>→</span></button>
+        </div>
+      </div>
+
+      <div class="side-stack">
+        <article class="card expectations">
+          <h3>What the assistant does</h3>
+          <ol>
+            <li><span>1</span><div><strong>Listens while it talks</strong><p>Full-duplex μ-law streaming with barge-in queue clearing. When keypad actions are on, GPT-Live delegates menu choices to <code>gpt-6-luna</code> and plays in-band DTMF tones.</p></div></li>
+            <li><span>2</span><div><strong>Works within strict guardrails</strong><p>Never guesses unlisted PINs or account numbers. <code>end_call</code> is blocked unless a goodbye was heard within 30 s or the line has been silent for 30 s.</p></div></li>
+            <li><span>3</span><div><strong>Mark-aligned stereo recording</strong><p>Captures left/right audio locally and aligns the assistant channel using Twilio playback marks (<code>assistant_shift_ms</code>).</p></div></li>
+          </ol>
+        </article>
+
+        <article class="card arch-mini">
+          <h3>Delegation mode</h3>
+          <p class="field-help" style="margin-top:0">Switch how <code>gpt-6-luna</code> receives delegations in simulated calls:</p>
+          <div class="seg-control" role="group" aria-label="Delegation mode">
+            <button type="button" class="seg active" data-delegation="responses">responses (default)</button>
+            <button type="button" class="seg" data-delegation="client">client</button>
+          </div>
+          <p class="field-help" id="delegation-desc">OpenAI maintains the backend connection inside the Live session (<code>delegation.type: "responses"</code>) and emits nested <code>response.output_item.done</code> tool events.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW: CALL HISTORY -->
+  <section id="view-history" class="view" hidden>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">Past calls</p>
+        <h1>Call history</h1>
+        <p>Inspect completed outbound and inbound reports, delegation telemetry, and interactive stereo WAV recordings.</p>
+      </div>
+      <button class="secondary" id="refresh-history" type="button">Reset sample calls</button>
+    </div>
+    <div id="history-list" class="history-list"></div>
+  </section>
+
+  <!-- VIEW: RECEPTIONIST -->
+  <section id="view-receptionist" class="view" hidden>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">Inbound calls</p>
+        <h1>Receptionist</h1>
+        <p>Answers incoming calls on the same Live engine, enforces a 6-step refusal cascade, and writes a 3-line summary via <code>gpt-6-luna</code>.</p>
+      </div>
+      <div class="rx-head-actions">
+        <button class="secondary" id="rx-simulate-mismatch" type="button">Test webhook drift</button>
+        <button class="primary" id="rx-simulate-call" type="button">Simulate incoming call <span>↙</span></button>
+      </div>
+    </div>
+
+    <article class="card rx-state">
+      <div class="rx-switch-row">
+        <label class="switch" for="rx-enabled">
+          <input type="checkbox" id="rx-enabled" role="switch" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Answer incoming calls</span>
+        </label>
+        <span class="status-badge success" id="rx-status">On</span>
+      </div>
+      <p id="rx-message">Answering calls to +1 (212) 555-0100. Switching off puts the number’s previous Twilio webhook back.</p>
+      <p class="inline-alert" id="rx-blockers" hidden></p>
+      <dl class="call-facts" id="rx-facts"></dl>
+      <button class="secondary" id="rx-repair" type="button" hidden>Point the number at this app again</button>
+    </article>
+
+    <article class="card gate-card">
+      <div class="card-heading" style="margin-bottom:14px">
+        <h2>6-Step Inbound Refusal Gate Tester</h2>
+        <span class="pill">Live server order</span>
+      </div>
+      <div class="gate-tester-row">
+        <label for="sim-caller">Simulated caller number
+          <input id="sim-caller" type="tel" value="+1 (646) 555-0172" placeholder="+1 (646) 555-0172">
+        </label>
+        <label for="sim-scenario">Caller intent
+          <select id="sim-scenario">
+            <option value="dental">Asking about Saturday hours &amp; booking a cleaning</option>
+            <option value="pricing">Asking for unlisted root-canal price + transfer</option>
+            <option value="ai_check">Asking if they are speaking to an AI</option>
+          </select>
+        </label>
+        <button class="primary" id="run-inbound-test" type="button">Ring number <span>↙</span></button>
+      </div>
+      <div id="gate-steps" class="gate-steps" aria-label="6-step inbound gate status"></div>
+    </article>
+
+    <div class="work-grid">
+      <div>
+        <form id="rx-form" class="card form-card">
+          <div class="card-heading"><h2>Receptionist settings</h2><span class="pill">Saved in browser</span></div>
+          <label for="rx-business">Business name</label>
+          <input id="rx-business" type="text" maxlength="80" value="Riverside Dental">
+          <label for="rx-description">What the business does <span class="optional">optional</span></label>
+          <textarea id="rx-description" rows="2" maxlength="600">A family dental practice in Manhattan offering routine check-ups, cleanings, and fillings.</textarea>
+          <label for="rx-opening">Opening line <span class="optional">optional</span></label>
+          <input id="rx-opening" type="text" maxlength="300" placeholder="Thank you for calling Riverside Dental. How can I help?">
+          <p class="field-help" id="rx-opening-help">Leave empty to use the default built from the business name.</p>
+          <label for="rx-hours">Business hours <span class="optional">optional</span></label>
+          <textarea id="rx-hours" rows="2" maxlength="600">Monday to Friday, 9 am to 5 pm. Closed on weekends.</textarea>
+          <label for="rx-collect">Things to find out from each caller</label>
+          <textarea id="rx-collect" rows="3" maxlength="600">The caller's name
+A callback number
+The reason for calling</textarea>
+          <label for="rx-info">Information it may give out <span class="optional">optional</span></label>
+          <textarea id="rx-info" rows="4" maxlength="4000">Address: 420 West End Ave, Suite 3B, New York, NY.
+Routine cleaning &amp; exam: $185 for new patients.
+Free patient parking validation in the garage on 80th St.</textarea>
+          <label for="rx-limits">What it must not do or promise</label>
+          <textarea id="rx-limits" rows="4" maxlength="2000">Do not quote prices that are not listed above.
+Do not book, change or cancel anything.
+Do not give medical, legal or financial advice.
+Take a message when you are unsure.</textarea>
+
+          <h3 class="form-section">How it sounds</h3>
+          <div class="option-row">
+            <label for="rx-language">Language
+              <select id="rx-language">
+                <option value="English" selected>English</option>
+                <option value="Korean">Korean</option>
+                <option value="Japanese">Japanese</option>
+                <option value="French">French</option>
+                <option value="German">German</option>
+                <option value="Hindi">Hindi</option>
+                <option value="Spanish">Spanish</option>
+                <option value="Mandarin Chinese">Mandarin Chinese</option>
+                <option value="Portuguese">Portuguese</option>
+              </select>
+            </label>
+            <label for="rx-voice">OpenAI voice
+              <select id="rx-voice"></select>
+            </label>
+            <label for="rx-pace">Speaking pace
+              <select id="rx-pace">
+                <option value="slower">Slower</option>
+                <option value="normal" selected>Normal</option>
+                <option value="faster">Faster</option>
+              </select>
+            </label>
+          </div>
+          <label for="rx-style">Tone and personality <span class="optional">optional</span></label>
+          <textarea id="rx-style" rows="2" maxlength="600">Polite, calm, and concise. Complete sentences and no slang.</textarea>
+
+          <h3 class="form-section">Limits</h3>
+          <div class="option-row">
+            <label for="rx-max-minutes">Max minutes per call<input id="rx-max-minutes" type="number" min="1" max="30" step="1" value="5"></label>
+            <label for="rx-daily-cap">Inbound minutes allowed per day<input id="rx-daily-cap" type="number" min="1" max="1440" step="1" value="60"></label>
+          </div>
+          <label for="rx-allowed">Allowed caller numbers <span class="optional">optional</span></label>
+          <textarea id="rx-allowed" rows="2" placeholder="One number per line, with country code. Leave empty to answer anyone."></textarea>
+          <label for="rx-unavailable">Message when no one can answer</label>
+          <input id="rx-unavailable" type="text" maxlength="200" value="No one can take your call right now, so please try again later.">
+
+          <h3 class="form-section">Recording and summary</h3>
+          <label class="check-label"><input type="checkbox" id="rx-record" checked> Record calls</label>
+          <label class="check-label"><input type="checkbox" id="rx-notice" checked> Tell callers the call is recorded</label>
+          <label class="check-label"><input type="checkbox" id="rx-summary" checked> Write a short summary after each call (gpt-6-luna)</label>
+
+          <div class="form-bottom">
+            <span class="cost-note" id="rx-save-note">Changes apply to the next simulated inbound call.</span>
+            <div><button id="rx-save" class="primary" type="submit">Save settings</button></div>
+          </div>
+        </form>
+      </div>
+
+      <div class="side-stack">
+        <article class="card expectations">
+          <h3>What the receptionist does</h3>
+          <ol>
+            <li><span>1</span><div><strong>Answers and takes a message</strong><p>Answers strictly from your business info and hours, collects caller details one question at a time, and repeats phone numbers back.</p></div></li>
+            <li><span>2</span><div><strong>Says what it cannot do</strong><p>Never books, transfers, takes payments, or presses keys (unless <code>OPENAI_LIVE_INBOUND_KEYS=true</code>). Always answers truthfully if asked whether it is an AI.</p></div></li>
+            <li><span>3</span><div><strong>Stays within limits</strong><p>Single-call lock, daily minute cap (max ~$3.00/day at $0.05/min), and automatic Twilio webhook restore when switched off.</p></div></li>
+          </ol>
+        </article>
+        <article class="card rx-log-card">
+          <h3>Inbound log</h3>
+          <p class="field-help">Every incoming attempt with masked caller number and whether it was answered or refused.</p>
+          <div id="rx-log" class="rx-log"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW: CONNECTIONS -->
+  <section id="view-connections" class="view" hidden>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">Setup &amp; architecture</p>
+        <h1>Your connections</h1>
+        <p>Toggle any dependency below to see how myvoiceclanker’s readiness gate blocks outbound and inbound calls before dialing.</p>
+      </div>
+      <button class="secondary" id="check-setup" type="button">Restore all healthy</button>
+    </div>
+
+    <div id="setup-summary" class="setup-summary"></div>
+    <div id="connections-list" class="connections-grid"></div>
+
+    <div class="arch-grid">
+      <article class="card limits-card">
+        <h3>Audio &amp; Delegation Pipeline</h3>
+        <div class="pipeline-diagram" aria-label="myvoiceclanker architecture">
+          <div class="pipe-node"><strong>PSTN / Phone</strong><span>8 kHz G.711 μ-law</span></div>
+          <span class="pipe-arrow">⇄</span>
+          <div class="pipe-node"><strong>Twilio Media Streams</strong><span>Signed webhook + token</span></div>
+          <span class="pipe-arrow">⇄</span>
+          <div class="pipe-node accent"><strong>myvoiceclanker (Mac)</strong><span>Zero-resample bridge + WAV recorder</span></div>
+          <span class="pipe-arrow">⇄</span>
+          <div class="pipe-node"><strong>OpenAI GPT-Live 1.1</strong><span>Full-duplex voice WebSocket</span></div>
+          <span class="pipe-arrow">⇢</span>
+          <div class="pipe-node warm"><strong>gpt-6-luna Backend</strong><span><code>press_keys</code> &amp; <code>end_call</code></span></div>
+        </div>
+        <p>With <code>VOICE_ENGINE=gpt-live</code>, readiness checks only Twilio, Caller ID, Call connection (ngrok/public URL), and OpenAI — leaving the legacy Deepgram + Claude + ElevenLabs pipeline engine completely untouched unless explicitly requested via API.</p>
+      </article>
+
+      <article class="card limits-card">
+        <h3>Security &amp; Cost Controls</h3>
+        <ul class="bullet-list">
+          <li><strong>Localhost-only dashboard</strong> with CSRF header check; remote API calls require a Bearer token; Twilio webhooks &amp; WebSockets require HMAC signature + per-call token + CallSid match.</li>
+          <li><strong>DTMF validation</strong>: strictly <code>[0-9*#w]{1,20}</code>; anything else raises <code>ToolError</code> and presses nothing.</li>
+          <li><strong>Hang-up safety</strong>: <code>end_call</code> only fires if a goodbye phrase occurred within 30 s (or 6 s grace) or after 30 s of caller silence.</li>
+          <li><strong>Cost transparency</strong>: Live audio tracked at $0.05/min; <code>gpt-6-luna</code> billed separately at $0.10/1M input, $0.01/1M cached, $0.50/1M output (~$0.0001 per key press).</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- VIEW: CALL DETAILS / LIVE CALL -->
+  <section id="view-call" class="view" hidden>
+    <button class="text-button" id="back-history" type="button">← All calls</button>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow" id="call-mode">Call details</p>
+        <h1 id="call-title">Your call</h1>
+        <p id="call-destination"></p>
+        <button class="text-button" id="reveal-caller" type="button" hidden>Show the full number</button>
+      </div>
+      <div class="call-actions">
+        <span class="status-badge" id="call-status"></span>
+        <button id="stop-call" class="danger" type="button" hidden>End call</button>
+        <button id="download-call" class="secondary" type="button">Download JSON report</button>
+      </div>
+    </div>
+
+    <!-- Interactive live call injection bar (shown while a simulated call is active) -->
+    <article class="card live-controls" id="live-controls" hidden>
+      <div class="live-controls-head">
+        <div class="live-indicator"><span class="pulse-dot"></span> <strong id="live-phase-label">Streaming simulated 8 kHz μ-law audio…</strong></div>
+        <div class="speed-pills">
+          <span class="muted">Sim speed:</span>
+          <button type="button" class="mini-btn active" data-speed="1">1×</button>
+          <button type="button" class="mini-btn" data-speed="2">2×</button>
+          <button type="button" class="mini-btn" data-speed="4">4×</button>
+        </div>
+      </div>
+      <p class="field-help" style="margin:6px 0 12px">Inject real-time events into the active call to test barge-in, IVR keypad delegation, truthfulness, and the hang-up safety rule:</p>
+      <div class="inject-row">
+        <button type="button" class="secondary" id="inj-ivr">☎ Inject IVR menu (“press 0”)</button>
+        <button type="button" class="secondary" id="inj-barge">✋ Barge-in (“Wait, hold on”)</button>
+        <button type="button" class="secondary" id="inj-ai">🤖 Ask “Are you an AI?”</button>
+        <button type="button" class="secondary" id="inj-early-hangup">🛡 Test premature end_call</button>
+        <button type="button" class="secondary" id="inj-goodbye">👋 Say goodbye &amp; finish</button>
+      </div>
+    </article>
+
+    <div class="detail-grid">
+      <div>
+        <article class="card">
+          <div class="card-heading">
+            <h2>Conversation</h2>
+            <span id="call-duration" class="muted"></span>
+          </div>
+
+          <div id="recording-wrap" class="recording" hidden>
+            <div class="recording-head">
+              <h3>Stereo WAV Recording (8 kHz · 16-bit)</h3>
+              <span class="pill" id="recording-shift-badge">assistant_shift_ms: +140 ms</span>
+            </div>
+            <canvas id="waveform-canvas" class="waveform-canvas" width="760" height="92" aria-label="Stereo call waveform: left channel caller, right channel assistant"></canvas>
+            <div class="wave-legend">
+              <span><i class="swatch left"></i> Left channel: Other person / Caller</span>
+              <span><i class="swatch right"></i> Right channel: Assistant</span>
+              <span><i class="swatch dtmf"></i> In-band DTMF burst</span>
+            </div>
+            <audio id="call-audio" controls preload="metadata"></audio>
+            <p class="field-help" id="recording-help">Synthesized 8 kHz stereo WAV with real ITU-T Q.23 DTMF tones. Click any line below or click the waveform to seek.</p>
+            <div class="recording-actions">
+              <a id="recording-download" class="secondary" href="#" hidden>Download WAV</a>
+              <button id="delete-recording" class="danger" type="button">Delete recording</button>
+            </div>
+          </div>
+          <p class="field-help" id="recording-note" hidden></p>
+
+          <div id="transcript" class="transcript" aria-live="polite"></div>
+        </article>
+
+        <article class="card trace-card" id="trace-card">
+          <div class="card-heading" style="margin-bottom:14px">
+            <h2>Delegation &amp; Protocol Trace</h2>
+            <span class="pill" id="trace-mode-pill">responses delegation</span>
+          </div>
+          <div id="protocol-trace" class="protocol-trace"></div>
+        </article>
+      </div>
+
+      <div>
+        <article class="card result-card">
+          <p class="eyebrow">Outcome</p>
+          <h2 id="outcome">Call in progress</h2>
+          <p id="summary">Your assistant is connecting.</p>
+          <div id="reference-wrap" hidden><label>Reference number</label><strong id="reference"></strong></div>
+          <div id="followup-wrap" hidden><label>Next steps</label><p id="followup"></p></div>
+        </article>
+
+        <article class="card task-card" id="message-card" hidden>
+          <h3>Message</h3>
+          <p id="message-text"></p>
+          <p class="field-help" id="message-note"></p>
+        </article>
+
+        <article class="card task-card">
+          <h3>Call settings &amp; telemetry</h3>
+          <dl id="call-facts" class="call-facts"></dl>
+          <p class="field-help" id="call-cost-note" hidden>Estimated Live usage at $0.05/min. Twilio line charges are separate.</p>
+          <p class="field-help" id="call-backend-note" hidden></p>
+        </article>
+
+        <article class="card task-card">
+          <h3>Your instructions</h3>
+          <p id="call-task"></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>myvoiceclanker · interactive client-side sandbox</span>
+    <span>No live calls or external API requests</span>
+  </footer>
+</main>
+
+<dialog id="confirm-dialog">
+  <h2>Ready to run this simulated call?</h2>
+  <p id="confirm-details"></p>
+  <p id="confirm-opening"></p>
+  <p id="confirm-recording"></p>
+  <p id="confirm-actions"></p>
+  <div class="dialog-actions">
+    <button class="secondary" id="cancel-confirm" type="button">Keep editing</button>
+    <button class="primary" id="confirm-call" type="button">Start simulated call</button>
+  </div>
+</dialog>
+
+<dialog id="rx-dialog">
+  <h2>Switch the receptionist on?</h2>
+  <p id="rx-confirm-text"></p>
+  <p>In the local Mac app, switching it off later restores the number’s previous Twilio webhook automatically.</p>
+  <div class="dialog-actions">
+    <button class="secondary" id="rx-cancel" type="button">Keep it off</button>
+    <button class="primary" id="rx-confirm" type="button">Switch on</button>
+  </div>
+</dialog>
+
+<dialog id="delete-dialog">
+  <h2>Delete this recording?</h2>
+  <p>The WAV file is removed from this sandbox session. The transcript and JSON report are kept.</p>
+  <div class="dialog-actions">
+    <button class="secondary" id="cancel-delete" type="button">Keep recording</button>
+    <button class="danger" id="confirm-delete" type="button">Delete recording</button>
+  </div>
+</dialog>
+</body>
+</html>

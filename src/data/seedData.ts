@@ -115,29 +115,29 @@ export const DEFAULT_PROJECTS: PortfolioProject[] = [
     updatedAt: SEED_TIMESTAMP
   },
   {
-    id: 'voice-agent',
-    slug: 'voice-agent',
-    title: 'Voice-Clone Phone Agent',
+    id: 'myvoiceclanker',
+    slug: 'myvoiceclanker',
+    title: 'myvoiceclanker',
     tagline:
-      'Low-latency conversational phone agent combining voice cloning and real-time LLM reasoning.',
+      'Real-time GPT-Live phone voice agent and inbound receptionist with DTMF tool delegation, mark-aligned stereo recording, and an interactive dashboard sandbox.',
     summary:
-      'An end-to-end real-time telephony pipeline that answers and places live phone calls using a custom cloned voice. Streams bidirectional audio over Twilio, transcribes caller speech in real time with Deepgram, orchestrates turn-taking and tool calls via Claude, and synthesizes natural low-latency responses through ElevenLabs.',
+      'A private local dashboard and telephony server that places outbound phone calls and answers incoming calls over standard PSTN lines. Twilio Media Streams bridge 8 kHz G.711 μ-law audio directly to an OpenAI GPT-Live (gpt-live-1.1) WebSocket session with zero resampling across 38 built-in voices and 9 languages — paired with a delegated gpt-6-luna tool backend for navigating phone menus and ending calls safely, an inbound business receptionist with a 6-step refusal gate, and local stereo WAV recording with click-to-seek transcripts.',
     architecture:
-      'Python async telephony server managing WebSocket media streams between Twilio, Deepgram streaming STT, Claude conversational state, and ElevenLabs streaming TTS with barge-in interruption handling.',
+      'Python FastAPI and async WebSocket telephony bridge connecting Twilio Media Streams directly to OpenAI’s Live WebSocket in native 8 kHz audio/pcmu, with a delegated gpt-6-luna tool backend (press_keys, end_call), mark-aligned stereo WAV recording, and the legacy Deepgram + Claude + ElevenLabs voice-clone pipeline preserved in the API.',
     highlights: [
-      'Full-duplex streaming voice pipeline tuned for natural turn-taking latency over standard PSTN calls.',
-      'Combines Twilio media streams, Deepgram live ASR, Claude reasoning, and ElevenLabs cloned speech.',
-      'Built to handle realistic phone conversations with custom personas and domain context.'
+      'Interactive client-side dashboard sandbox simulating live GPT-Live calls across all 38 OpenAI voices & 9 languages, real Web Audio DTMF tones, barge-in interruption, and stereo WAV waveform scrubbing.',
+      'Delegated gpt-6-luna tool backend with strict guardrails: refuses unlisted PINs and blocks premature hang-ups outside the 30 s goodbye/silence window.',
+      'Full inbound receptionist mode with Twilio webhook sync & rollback, 6-step refusal gate, and 3-line post-call gpt-6-luna summaries.'
     ],
     year: '2026',
     category: 'Applied AI & Voice',
-    stack: ['Python', 'Twilio', 'ElevenLabs', 'Deepgram', 'Claude'],
+    stack: ['Python', 'OpenAI GPT-Live', 'Twilio', 'FastAPI', 'WebSockets'],
     featured: true,
     sortOrder: 6,
     visibility: 'private',
-    status: 'Private Build',
+    status: 'Live Demo · Private Build',
     repoUrl: '',
-    liveUrl: '',
+    liveUrl: '/demos/myvoiceclanker/index.html',
     coverImage: '/images/cover_voice_agent.jpg',
     updatedAt: SEED_TIMESTAMP
   },
