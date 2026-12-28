@@ -1,6 +1,6 @@
 import type { PortfolioProfile, PortfolioProject } from '../types';
 
-const UPDATED_AT = '2026-12-27T00:00:00.000Z';
+const UPDATED_AT = '2026-12-28T00:00:00.000Z';
 
 export const PORTFOLIO_PROFILE: PortfolioProfile = {
   name: 'Matthew Yin',
@@ -116,21 +116,21 @@ export const FEATURED_PROJECTS: PortfolioProject[] = [
   {
     id: 'guandan-solver',
     slug: 'guandan-solver',
-    title: 'Guan Dan AI Solver (DanZero-v5)',
+    title: 'Guan Dan AI Solver (DanZero-v6)',
     tagline:
-      'Full Pagat-rules Guan Dan engine, 192D PyTorch CTDE Cross-Action Set-Context ResNet (766,344 params, +56.9 Elo / 58.12% WR over DanZero-v4 Master across 100,000 duplicate games), Bayesian beliefs, and expanded Win-First exact PIMC α–β endgame solver.',
+      'Full Pagat-rules Guan Dan engine, 224D PyTorch Multi-Head Cross-Action Attention ResNet + Distilled 4-Hand World Critic (1.14M params, +46.5 Elo / 56.65% WR over DanZero-v5 Master across 100,000 duplicate games), 8-category Bayesian beliefs, and neural-leaf PIMC α–β endgame solver.',
     summary:
-      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v5 encodes hands, combo inventory, 4-to-Straight-Flush draws, unseen deck counts, active level order, bomb-tier power, seat-order blocking, partner affinity, and pass-history beliefs into a 192D level-invariant vector with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach, Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
+      'Guan Dan is a 4-player, 2v2 partnership climbing card game with 108 cards, dynamic wild Heart level cards, a 9-tier bomb ladder, and hidden partner information. Built from scratch in TypeScript and PyTorch, DanZero-v6 encodes hands, control-card retention, post-move regrouping quality, 4-to-Straight-Flush draws, unseen deck counts, active level order, bomb-tier power, partner/opponent void & tempo signals, and 2v2 race differentials into a 224D level-invariant state-action vector plus 120D world encoder with exact 0.000e+00 Python-to-TypeScript parity — powering an in-browser game table, live Auto ML Coach (with post-move hand-restructure previews & % W / lv scale tooltips), Strategy Calculator, Tribute Return Advisor, and WebSocket multiplayer server.',
     architecture:
-      'Level-invariant 192D feature encoder feeding a 766,344-parameter Cross-Action Set-Context ResNet (192 → 384 × 2 → [Mean+Max Context Pool] → 384 → Q + 6Cls + V(s)) trained via PerfectDou-style CTDE (512-wide 4-hand Oracle Critic), dense counterfactual menu advantages, 4-way CRN rollouts, and Win-First payoff shaping across 82,000 self-play league hands (3,120,117 evaluations) on Apple Silicon MPS GPU. Paired at inference time with flat Float64Array TypeScript forward passes (5.46 MB weights), positive-play + pass-history Bayesian beliefs, calibrated 0.15× tactical priors + hard zero-blunder safety invariants, and an expanded Win-First exact PIMC α–β endgame solver (≤ 20 active cards) — beating frozen DanZero-v4 Master 58.12% ± 0.26% WR (+56.9 Elo, +0.3114 lv, z = 61.82) across 100,000 duplicate 2v2 games at 9.26 ms/turn (1.94× faster), with 92/92 tests and 0 critical blunders across 500 multi-level audit hands (42,360 decisions).',
+      'Level-invariant 224D feature encoder feeding a 1,135,753-parameter Multi-Head Cross-Action Self-Attention ResNet (224 → 384 × 2 → [Pre-LN 4×48 MHA] → [Mean+Max Context Pool] → 384 → Q + 6Cls + V(s)) plus a distilled 4-hand WorldValueNet (120 → 192 → 192 → 1, 60,481 params, ~46 µs/call), trained via PFSP League + PerfectDou 512-wide 4-hand CTDE Oracle Critic, 4-way CRN rollouts, and Win-First payoff shaping across 426,000 self-play hands (16,555,417 evaluations) on Apple Silicon MPS GPU. Paired at inference time with flat Float64Array cache-tiled GEMM TypeScript forward passes (8.06 MiB weights), 8-category positive-play & pass-history Bayesian beliefs, calibrated 0.12× tactical priors + hard zero-blunder safety floors, and a neural-leaf Win-First exact PIMC α–β endgame solver (≤ 20 active cards) — beating frozen DanZero-v5 Master 56.65% ± 0.24% WR (+46.5 Elo, +0.3879 lv, z = +54.28) across 100,000 duplicate 2v2 games at 12.62 ms/turn (+103.4 cumulative Elo over DanZero-v4 Master), with 97/97 tests and 0 critical blunders across 500 multi-level audit hands (43,107 decisions).',
     highlights: [
-      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v5 192D neural engine, expanded Win-First exact PIMC α–β endgame solver, live Auto ML Coach, Strategy Calculator, and Tribute Return Advisor client-side.',
-      '100,000-game duplicate 2v2 showdown (50,000 unseen deals × 2 swaps across all 13 levels): DanZero-v5 Master beats frozen DanZero-v4 Master 58.12% ± 0.26% WR (+56.9 Elo, +0.3114 lv, z = +61.82, sweeps 13,343–31,433–5,224, 26.22% vs 19.41% 1–2 double wins) while running 1.94× faster (9.26 vs 17.99 ms/turn). Raw neural net also scores 73.67% WR (+1.625 lv, 44.5% double wins) over 600g vs Strong Heuristic and 99.75% WR (399–1) vs Greedy.',
-      'Verified to 0.000e+00 Python↔TypeScript 192D parity, 92/92 unit & adversarial tactical tests, and 0 critical blunders / 0 exceptions across a 500-game multi-level stress audit (42,360 decisions, 162 tribute returns), accompanied by a 1:54 1080p 3Blue1Brown-style 3D Three.js explainer.'
+      'Playable zero-backend browser demo running the full 4-player Pagat Guan Dan rules engine, DanZero-v6 224D Multi-Head Attention engine, neural-leaf Win-First exact PIMC α–β endgame solver, live Auto ML Coach with post-move hand-restructure previews & % W / lv tooltips, Strategy Calculator, and Tribute Return Advisor client-side.',
+      '100,000-game duplicate 2v2 showdown (50,000 unseen deals × 2 swaps across all 13 levels): DanZero-v6 Master beats frozen DanZero-v5 Master 56.65% ± 0.24% WR (+46.5 Elo, +0.3879 lv, z = +54.28, sweeps 11,282–34,090–4,628, 28.61% vs 18.30% 1–2 double wins, winning 55.98%–57.37% on every single level) at 12.62 ms/turn. Raw neural net also scores 80.33% WR (+1.965 lv, 51.3% double wins) over 600g vs Strong Heuristic, 100.00% WR (400–0) vs Greedy, and 58.45% WR (+59.3 Elo) over 4,000g vs Frozen DanZero-v5.',
+      'Verified to 0.000e+00 Python↔TypeScript 224D + 120D parity, 97/97 unit & adversarial tactical tests, and 0 critical blunders / 0 exceptions across a 500-game multi-level stress audit (43,107 decisions, 158 tribute returns), accompanied by a 1:54 1080p 3Blue1Brown-style 3D Three.js explainer.'
     ],
     year: '2026',
     category: 'Applied AI & Voice',
-    stack: ['PyTorch', 'TypeScript', 'CTDE Set-Context ResNet', 'Exact PIMC α–β', 'React'],
+    stack: ['PyTorch', 'TypeScript', 'MHA Set-Context ResNet', 'Neural-Leaf PIMC α–β', 'React'],
     featured: true,
     sortOrder: 2,
     visibility: 'public',
